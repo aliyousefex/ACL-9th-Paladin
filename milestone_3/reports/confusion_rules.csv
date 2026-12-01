@@ -1,0 +1,13 @@
+gold \ predicted,driver_career_summary,driver_race_history,driver_at_circuit,teammate_head_to_head,circuit_winners,race_result,constructor_season,driver_pitstops,season_standings,driver_dnf_reasons,podium_prediction,out_of_scope,rephrase
+driver_career_summary,16,0,0,0,0,0,0,0,0,0,0,0,0
+driver_race_history,0,15,1,0,0,0,0,0,0,0,0,0,0
+driver_at_circuit,0,0,16,0,0,0,0,0,0,0,0,0,0
+teammate_head_to_head,0,0,0,16,0,0,0,0,0,0,0,0,0
+circuit_winners,0,0,0,0,16,0,0,0,0,0,0,0,0
+race_result,0,0,0,0,0,16,0,0,0,0,0,0,0
+constructor_season,0,0,0,0,0,0,15,0,0,0,0,1,0
+driver_pitstops,0,2,0,0,0,0,0,14,0,0,0,0,0
+season_standings,0,0,0,0,0,0,0,0,16,0,0,0,0
+driver_dnf_reasons,1,0,0,1,0,0,0,0,0,14,0,0,0
+podium_prediction,0,0,0,0,0,0,0,0,0,0,14,2,0
+out_of_scope,1,0,0,0,0,5,0,0,2,0,0,38,1
