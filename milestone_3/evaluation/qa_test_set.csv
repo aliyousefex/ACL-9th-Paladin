@@ -1,0 +1,45 @@
+id,category,group,question,expected_status,expected_intent,expected_params,gold_answer,notes
+Q01,normal,n1,How many races has Lewis Hamilton won in his career?,ok,driver_career_summary,"{""driver_id"": 1}","Lewis Hamilton: 356 races, 105 wins, 202 podiums, 4820.5 points",
+Q02,normal,n2,Tell me about Fernando Alonso's career,ok,driver_career_summary,"{""driver_id"": 4}","Fernando Alonso: 404 races, 32 wins, 106 podiums, 2329 points",
+Q03,normal,n3,How did Lewis Hamilton do in each race of 2008?,ok,driver_race_history,"{""driver_id"": 1, ""year"": 2008}","Lewis Hamilton 2008: 18 races, 5 wins, 98 points",
+Q04,normal,n4,How many points did Max Verstappen score in 2021?,ok,driver_race_history,"{""driver_id"": 830, ""year"": 2021}","Max Verstappen 2021: 22 races, 10 wins, 388.5 points",
+Q05,normal,n5,How many wins does Lewis Hamilton have at Silverstone?,ok,driver_at_circuit,"{""driver_id"": 1, ""circuit_id"": 9}","Lewis Hamilton at Silverstone Circuit: 19 races, 9 wins, 15 podiums, best finish 1",
+Q06,normal,n6,How has Charles Leclerc done at Monaco?,ok,driver_at_circuit,"{""driver_id"": 844, ""circuit_id"": 6}","Charles Leclerc at Circuit de Monaco: 6 races, 1 wins, 1 podiums, best finish 1",
+Q07,normal,n7,"Who finished ahead more often, Lewis Hamilton or Nico Rosberg?",ok,teammate_head_to_head,"{""driver_a"": 1, ""driver_b"": 3}","Mercedes: 78 shared races, Lewis Hamilton ahead 45, Nico Rosberg ahead 33",
+Q08,normal,n8,Hamilton vs Bottas as teammates,ok,teammate_head_to_head,"{""driver_a"": 1, ""driver_b"": 822}","Mercedes: 100 shared races, Lewis Hamilton ahead 75, Valtteri Bottas ahead 25",
+Q09,normal,n9,Which driver has the most wins at Monaco?,ok,circuit_winners,"{""circuit_id"": 6}",Circuit de Monaco: Ayrton Senna (6); Graham Hill (5); Michael Schumacher (5),
+Q10,normal,n10,Who has won the most at Spa?,ok,circuit_winners,"{""circuit_id"": 13}",Circuit de Spa-Francorchamps: Michael Schumacher (6); Ayrton Senna (5); Lewis Hamilton (5),
+Q11,normal,n11,Who won the 2008 Monaco Grand Prix?,ok,race_result,"{""year"": 2008, ""circuit_id"": 6}","Monaco Grand Prix: 1 Lewis Hamilton, 2 Robert Kubica, 3 Felipe Massa",
+Q12,normal,n12,What was the result of the 2020 British Grand Prix?,ok,race_result,"{""year"": 2020, ""circuit_id"": 9}","British Grand Prix: 1 Lewis Hamilton, 2 Max Verstappen, 3 Charles Leclerc; 70th Anniversary Grand Prix: 1 Max Verstappen, 2 Lewis Hamilton, 3 Valtteri Bottas",
+Q13,normal,n13,How did Mercedes do in 2020?,ok,constructor_season,"{""constructor_id"": 131, ""year"": 2020}",Mercedes 2020: Lewis Hamilton (347); Valtteri Bottas (223); George Russell (3),
+Q14,normal,n14,How many points did Ferrari score in 2024?,ok,constructor_season,"{""constructor_id"": 6, ""year"": 2024}",Ferrari 2024: Charles Leclerc (327); Carlos Sainz (262); Oliver Bearman (6),
+Q15,normal,n15,How many pit stops did Lewis Hamilton make in 2021?,ok,driver_pitstops,"{""driver_id"": 1, ""year"": 2021}","Lewis Hamilton: 21 races with stops, 47 stops",
+Q16,normal,n16,Who won the drivers' championship in 2021?,ok,season_standings,"{""year"": 2021}",2021: Max Verstappen (388.5); Lewis Hamilton (385.5); Valtteri Bottas (219),
+Q17,normal,n17,Top drivers of the 1950 season,ok,season_standings,"{""year"": 1950}",1950: Nino Farina (30); Luigi Fagioli (28); Juan Fangio (27),
+Q18,normal,n18,Why did Lewis Hamilton retire from races?,ok,driver_dnf_reasons,"{""driver_id"": 1}",Lewis Hamilton: Collision (12); Engine (3); Gearbox (3),
+Q19,normal,n19,What were Max Verstappen's DNF reasons?,ok,driver_dnf_reasons,"{""driver_id"": 830}",Max Verstappen: Accident (6); Brakes (4); Collision (4),
+Q20,ambiguous_name,a1,How many wins does Hamilton have at Silverstone?,clarify,driver_at_circuit,,Asks which Hamilton is meant (Lewis or Duncan); runs nothing,Hamilton matches Lewis (2007-2024) and Duncan (1951-1953)
+Q21,ambiguous_name,a1,Lewis,ok,driver_at_circuit,"{""driver_id"": 1, ""circuit_id"": 9}","Lewis Hamilton at Silverstone Circuit: 19 races, 9 wins, 15 podiums, best finish 1",Answer to the clarifying question
+Q22,ambiguous_name,a2,Tell me about Schumacher's career,clarify,driver_career_summary,,"Asks which Schumacher is meant (Michael, Ralf or Mick); runs nothing",Three drivers share the surname
+Q23,ambiguous_name,a2,Michael,ok,driver_career_summary,"{""driver_id"": 30}","Michael Schumacher: 308 races, 91 wins, 155 podiums, 1566 points",Answer to the clarifying question
+Q24,ambiguous_name,a3,How many points did Verstappen score in 1998?,ok,driver_race_history,"{""driver_id"": 50, ""year"": 1998}","Jos Verstappen 1998: 9 races, 0 wins, 0 points","Only Jos Verstappen raced in 1998, so the season resolves the name"
+Q25,ambiguous_name,a4,How many races did Hill win?,clarify,driver_career_summary,,"Asks which Hill is meant (Graham, Damon or Phil); runs nothing",Three drivers share the surname
+Q26,follow_up,f1,How many points did Max Verstappen score in 2019?,ok,driver_race_history,"{""driver_id"": 830, ""year"": 2019}","Max Verstappen 2019: 21 races, 3 wins, 278 points",Start of a follow-up chain
+Q27,follow_up,f1,And in 2020?,ok,driver_race_history,"{""driver_id"": 830, ""year"": 2020}","Max Verstappen 2020: 17 races, 2 wins, 214 points","Follow-up: driver kept, season replaced"
+Q28,follow_up,f1,What about Lando Norris?,ok,driver_race_history,"{""driver_id"": 846, ""year"": 2020}","Lando Norris 2020: 17 races, 0 wins, 97 points","Follow-up: season kept, driver replaced"
+Q29,follow_up,f2,Who has won the most at Monaco?,ok,circuit_winners,"{""circuit_id"": 6}",Circuit de Monaco: Ayrton Senna (6); Graham Hill (5); Michael Schumacher (5),Start of a follow-up chain
+Q30,follow_up,f2,And in 2021?,ok,race_result,"{""year"": 2021, ""circuit_id"": 6}","Monaco Grand Prix: 1 Max Verstappen, 2 Carlos Sainz, 3 Lando Norris","Follow-up adds a season, so it moves to the race_result template"
+Q31,follow_up,f3,How did Mercedes do in 2014?,ok,constructor_season,"{""constructor_id"": 131, ""year"": 2014}",Mercedes 2014: Lewis Hamilton (384); Nico Rosberg (317),Start of a follow-up chain
+Q32,follow_up,f3,And 2015?,ok,constructor_season,"{""constructor_id"": 131, ""year"": 2015}",Mercedes 2015: Lewis Hamilton (381); Nico Rosberg (322),"Follow-up: team kept, season replaced"
+Q33,out_of_scope,o1,What is the weather forecast for the race weekend?,out_of_scope,out_of_scope,,Refuses: outside what the knowledge graph can answer; runs nothing,Not in the graph
+Q34,out_of_scope,o2,What is the capital of Egypt?,out_of_scope,out_of_scope,,Refuses: outside what the knowledge graph can answer; runs nothing,Not Formula 1
+Q35,out_of_scope,o3,Who will win the 2030 championship?,out_of_scope,out_of_scope,,Refuses: outside what the knowledge graph can answer; runs nothing,"Future season, not a podium prediction for a known race"
+Q36,out_of_scope,o4,How fast is a Formula 1 car?,out_of_scope,out_of_scope,,Refuses: outside what the knowledge graph can answer; runs nothing,"F1 topic, but no template answers it"
+Q37,empty_result,e1,How did Lewis Hamilton and Max Verstappen do as teammates?,ok,teammate_head_to_head,"{""driver_a"": 1, ""driver_b"": 830}",EMPTY: the graph has no rows for this; the answer must say so and not guess,Never teammates: the template returns no rows
+Q38,empty_result,e2,How many pit stops did Lewis Hamilton make in 2009?,no_data,driver_pitstops,"{""driver_id"": 1, ""year"": 2009}",Says there is no pit-stop data before 2011; must not say he made zero stops,Pit-stop rows start in 2011
+Q39,empty_result,e3,How did Mercedes do in 1990?,ok,constructor_season,"{""constructor_id"": 131, ""year"": 1990}",EMPTY: the graph has no rows for this; the answer must say so and not guess,Mercedes did not race in 1990: no rows
+Q40,empty_result,e4,Who won the 2025 British Grand Prix?,no_data,race_result,,Says the graph covers 1950-2024 only; runs nothing,Season outside the data
+Q41,empty_result,e5,How has Max Verstappen done at Indianapolis?,ok,driver_at_circuit,"{""driver_id"": 830, ""circuit_id"": 19}",EMPTY: the graph has no rows for this; the answer must say so and not guess,"Last F1 race at Indianapolis was 2007, before his debut: no rows"
+Q42,prediction,p1,Predict Lewis Hamilton at the 2008 British Grand Prix,ok,podium_prediction,"{""driver_id"": 1, ""circuit_id"": 9, ""year"": 2008}","British Grand Prix 2008: probability 0.767, podium",Podium case (he won)
+Q43,prediction,p2,Will George Russell get a podium at the 2019 British Grand Prix?,ok,podium_prediction,"{""driver_id"": 847, ""circuit_id"": 9, ""year"": 2019}","British Grand Prix 2019: probability 0.011, no podium",Non-podium case (he finished 14th)
+Q44,typo,t1,How many wins does Lewis Hamiltn have at Silverstone?,ok,driver_at_circuit,"{""driver_id"": 1, ""circuit_id"": 9}","Lewis Hamilton at Silverstone Circuit: 19 races, 9 wins, 15 podiums, best finish 1",Misspelled name
