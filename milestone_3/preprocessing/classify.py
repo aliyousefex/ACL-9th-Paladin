@@ -26,7 +26,7 @@ from . import intents as I
 from .embedding import classify_embedding
 from .entities import Extraction, Scan, extract, finalize, scan
 from .gate import Signals, read_signals, refit
-from .rules import classify_rules
+from .rules import classify_rules, nothing_to_route
 
 RULES, EMBEDDING = "rules", "embedding"
 # The classifier the application uses. See milestone_3/reports/intent_evaluation.md for the comparison behind it.
@@ -65,6 +65,12 @@ def _gate(signals: Signals, cached_intent: str | None) -> IntentResult | None:
         return IntentResult(I.OUT_OF_SCOPE, "ok", 1.0, "gate",
                             "names no driver, team, circuit or race and uses no Formula 1 vocabulary",
                             message=I.OUT_OF_SCOPE_MESSAGE)
+    if nothing_to_route(signals):
+        # About Formula 1, but there is no template it could go to and no entity to ask for. Before this rule such a
+        # message was answered with "please rephrase", which no rewording could satisfy.
+        return IntentResult(I.OUT_OF_SCOPE, "ok", 1.0, "gate",
+                            "is about Formula 1 but names no driver, team, circuit, race or season and asks for "
+                            "nothing a template returns", message=I.OUT_OF_SCOPE_MESSAGE)
     return None
 
 

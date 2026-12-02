@@ -144,7 +144,10 @@ season at a time. Which season between 2000 and 2004 do you mean?".
 - Formula 1 topics the graph holds but no template answers: qualifying sessions and pole positions, the starting
   grid of a whole race, a driver's personal details (birth, nationality, number), facts about a circuit (where it
   is, how many races it has held), the calendar and entry list of a season, the teams' championship and team
-  changes, a team's reliability, a team's record at one circuit, the pit stops of a whole race.
+  changes, a team's reliability, a team's record at one circuit, the pit stops of a whole race;
+- a Formula 1 question that names no driver, team, circuit, race or season and asks for nothing a template returns
+  ("How fast is a Formula 1 car?"). A question that only lacks an entity ("Who won the championship?") is asked
+  about instead.
 
 If Member 2 adds a template for one of the last group, three edits bring it in scope: an `Intent` in `intents.py`,
 the topic's line in `_no_template` in `gate.py`, and a rule in `rules.py`.
@@ -222,8 +225,11 @@ Results, from `milestone_3/reports/intent_evaluation.md`, on the labelled set
 The other 139 were written by a separate language-model session that saw only the label definitions
 (`milestone_3/data/intent_label_definitions.md`), and labelled again by a second one; on those the rules get 124
 and embedding similarity 128. The rules miss questions worded outside their patterns; the embedding classifier
-follows the rewording. These are first-run results: nothing was changed after the run. The report has both
-confusion matrices and every error.
+follows the rewording. These are first-run results, recorded in
+`milestone_3/reports/intent_predictions_first_run.csv`. One fix was made afterwards, after Member 2's end-to-end
+test found that "How fast is a Formula 1 car?" was answered with "please rephrase" instead of a refusal: the last
+refusal rule listed above. It changed no labelled answer (206 and 210 before and after) and took the end-to-end
+test from 43 to 44 of 44. The report has both confusion matrices, every error, and this before/after.
 
 ## Running it
 
@@ -234,7 +240,7 @@ python -m milestone_3.preprocessing                       # chat in the terminal
 python -m milestone_3.preprocessing "Who won the 2019 German Grand Prix?" "And in 2018?"
 python -m milestone_3.preprocessing --rules               # no embedding model
 
-python -m pytest tests/test_m3_preprocessing.py           # 89 tests, no model and no database needed
+python -m pytest tests/test_m3_preprocessing.py           # 90 tests, no model and no database needed
 python -m milestone_3.evaluation.tune_embedding           # model, masking and thresholds, on development data
 python -m milestone_3.evaluation.evaluate_intents         # accuracy and confusion matrices, writes the report
 ```

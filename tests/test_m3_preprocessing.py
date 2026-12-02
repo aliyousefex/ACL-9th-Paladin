@@ -59,6 +59,17 @@ def test_each_intent_gives_exactly_the_parameters_its_template_takes():
         assert set(parameters) <= set(PARAMETERS)
 
 
+def test_a_formula_one_question_no_template_could_take_is_refused_not_rephrased():
+    """Found by the end-to-end test: asking to rephrase "How fast is a Formula 1 car?" leads nowhere."""
+    turn = understand("How fast is a Formula 1 car?", None, method=RULES)
+    assert turn["status"] == "out_of_scope" and turn["method"] == "gate"
+    # A question that only lacks an entity is still asked about.
+    turn = understand("Who won the championship?", None, method=RULES)
+    assert turn["status"] == "clarify" and turn["intent"] == I.SEASON_STANDINGS and turn["missing"] == ["season"]
+    turn = understand("How many podiums did he get?", None, method=RULES)
+    assert turn["status"] == "clarify" and turn["intent"] == I.DRIVER_CAREER_SUMMARY
+
+
 def test_labelled_set_meets_the_brief():
     for name in ("intent_labelled_set.csv",):
         items = load(name)

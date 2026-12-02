@@ -7,6 +7,10 @@ For each approach it prints the accuracy and the confusion matrix, and (for the 
 ``milestone_3/reports/intent_evaluation.md``, one CSV and one PNG confusion matrix per approach, and
 ``intent_predictions.csv`` with every prediction and the reason for it.
 
+The reported result is the first run on the labelled set, kept in ``reports/intent_predictions_first_run.csv`` and
+never regenerated. The confusion matrices are drawn from it. A change made after the first run is reported as a
+before/after improvement: the first run against what the classifiers give now.
+
 Every question is classified on its own, with an empty session cache. "rephrase" is the classifier declining to
 answer ("ask the user to rephrase instead of guessing"); it is its own column and always counts as an error here,
 because every labelled question has a right answer.
@@ -36,6 +40,7 @@ LABELS = list(I.INTENT_LABELS)
 COLUMNS = LABELS + [REPHRASE]
 TITLES = {RULES: "Rule-based", EMBEDDING: "Embedding similarity"}
 METHODS = (RULES, EMBEDDING)
+FIRST_RUN = REPORTS / "intent_predictions_first_run.csv"     # the predictions of the first run, never regenerated
 INDEPENDENT = "independent"      # ``source`` of the labelled questions that the author of the classifiers did not write
 
 
@@ -187,9 +192,57 @@ def detail(predictions: list[dict], heading: str, image: str | None) -> list[str
     return lines
 
 
-def report(items, origin, results) -> str:
+def load_first_run(items: list[tuple[str, str]]) -> dict[str, list[dict]]:
+    """The first run on the labelled set, as it was recorded. It is the reported result; later runs are compared to it."""
+    runs: dict[str, list[dict]] = {method: [] for method in METHODS}
+    with open(FIRST_RUN, encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            runs[row["approach"]].append(row)
+    for method, rows in runs.items():
+        if [(row["text"], row["gold"]) for row in rows] != items:
+            raise ValueError(f"{FIRST_RUN.name} does not cover the labelled set as it is now ({method})")
+    return runs
+
+
+def improvement(first: dict[str, list[dict]], results: dict) -> list[str]:
+    """What was changed after the first run, with the score before and after."""
+    current = {method: predictions for method, (predictions, _) in results.items()}
+    changed = [(method, before, after) for method in first for before, after in zip(first[method], current[method])
+               if before["predicted"] != after["predicted"]]
+    lines = [
+        "",
+        "## Improvement after the first run",
+        "",
+        "**The problem.** A question that is about Formula 1 but names no driver, team, circuit, race or season, and "
+        "asks for nothing a template returns, was answered with \"please rephrase\". No rewording can make such a "
+        "question answerable. Member 2's end-to-end test found it (`evaluation/error_analysis.md`, question 36: "
+        "\"How fast is a Formula 1 car?\").",
+        "",
+        "**The fix.** The gate now refuses such a message as out of scope (`nothing_to_route` in "
+        "`preprocessing/rules.py`). It is a symbolic rule shared by both approaches, so the embedding classifier "
+        "still never refuses by similarity alone. A question that only lacks an entity (\"Who won the "
+        "championship?\") is still asked about, not refused.",
+        "",
+        "| Approach | First run | After the fix |",
+        "|---|---:|---:|",
+    ]
+    lines += [f"| {TITLES[method]} | {_score(first[method])} | {_score(current[method])} |" for method in first]
+    if changed:
+        lines += ["", "Labelled questions whose answer changed:", "",
+                  "| Approach | Question | Labelled | First run | After the fix |", "|---|---|---|---|---|"]
+        lines += [f"| {TITLES[method]} | {before['text']} | {before['gold']} | {before['predicted']} | "
+                  f"{after['predicted']} |" for method, before, after in changed]
+    else:
+        lines += ["", "No labelled question changed its answer: the labelled set holds no question of this kind. The "
+                  "fix shows in the end-to-end test (`python -m milestone_3.evaluation.run_qa`), which went from 43 "
+                  "to 44 of 44 questions passed: question 36 is now refused."]
+    lines += ["", "Nothing else was changed after the first run, and the other first-run errors are left in."]
+    return lines
+
+
+def report(items, origin, first, results) -> str:
     counts = {label: sum(gold == label for _, gold in items) for label in LABELS}
-    rules, embedding = results[RULES][0], results[EMBEDDING][0]
+    rules, embedding = first[RULES], first[EMBEDDING]
     independent = [position for position, value in enumerate(origin) if value == INDEPENDENT]
     own = [position for position, value in enumerate(origin) if value != INDEPENDENT]
     lines = [
@@ -221,8 +274,9 @@ def report(items, origin, results) -> str:
         "definitions (`data/intent_label_definitions.md`): not the rules, the example phrasings or the code. A "
         "second such session labelled them again, and the two gave every question the same label.",
         "",
-        "These are first-run results: neither classifier was changed after it was run on this set, so the errors "
-        "are left in. Every question is classified alone, with an empty session cache. *Asked to rephrase* is the "
+        "The results and confusion matrices below are the first run on this set, recorded in "
+        "`reports/intent_predictions_first_run.csv`. What was changed afterwards is reported separately, with both "
+        "numbers, under *Improvement after the first run*. Every question is classified alone, with an empty session cache. *Asked to rephrase* is the "
         "classifier declining to guess; it is counted as an error because every question here has a right answer.",
         "",
         "## Results",
@@ -230,7 +284,8 @@ def report(items, origin, results) -> str:
         "| Approach | Accuracy | Asked to rephrase | Time per question |",
         "|---|---:|---:|---:|",
     ]
-    for method, (predictions, latency) in results.items():
+    for method, predictions in first.items():
+        latency = results[method][1]
         deployed = " **(deployed)**" if method == DEPLOYED else ""
         asked = sum(row["predicted"] == REPHRASE for row in predictions)
         lines.append(f"| {TITLES[method]}{deployed} | {_score(predictions)} | {asked} | {latency:.0f} ms |")
@@ -266,10 +321,10 @@ def report(items, origin, results) -> str:
         "alone: that decision is the symbolic gate's, which both approaches share.",
         "",
         "If the embedding model cannot be loaded, the application answers with the rules instead of failing.",
-        "",
-        "## Confusion matrices",
     ]
-    for method, (predictions, _) in results.items():
+    lines += improvement(first, results)
+    lines += ["", "## Confusion matrices (first run)"]
+    for method, predictions in first.items():
         lines += detail(predictions, f"### {TITLES[method]}", f"confusion_{method}.png")
     return "\n".join(lines) + "\n"
 
@@ -299,7 +354,16 @@ def main() -> None:
         return
 
     REPORTS.mkdir(exist_ok=True)
-    for method, (predictions, _) in results.items():
+    if not FIRST_RUN.exists():       # this run is the first one: record it
+        with open(FIRST_RUN, "w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["approach", "text", "gold", "predicted", "correct", "decided_by", "reason"])
+            for method, (predictions, _) in results.items():
+                for row in predictions:
+                    writer.writerow([method, row["text"], row["gold"], row["predicted"],
+                                     int(row["gold"] == row["predicted"]), row["decided_by"], row["reason"]])
+    first = load_first_run(items)
+    for method, predictions in first.items():
         matrix = confusion(predictions)
         save_csv(matrix, REPORTS / f"confusion_{method}.csv")
         save_plot(matrix, f"{TITLES[method]}: confusion matrix",
@@ -312,7 +376,7 @@ def main() -> None:
             for row in predictions:
                 writer.writerow([method, row["text"], row["gold"], row["predicted"],
                                  int(row["gold"] == row["predicted"]), row["decided_by"], row["reason"]])
-    text = report(items, sources(name), results)
+    text = report(items, sources(name), first, results)
     (REPORTS / "intent_evaluation.md").write_text(text, encoding="utf-8", newline="\n")
     print(f"\nwrote {REPORTS / 'intent_evaluation.md'}")
 

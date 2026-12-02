@@ -39,6 +39,20 @@ _SEASON = re.compile(
 _THEY = re.compile(r"\b(they|their|them)\b")
 
 
+def nothing_to_route(signals: Signals) -> bool:
+    """True for a Formula 1 message that no template could take and no clarifying question could complete.
+
+    It names no driver, team, circuit, race or season, points at none from an earlier turn ("he", "they", "there"),
+    and uses no wording that belongs to a template (prediction, pit stops, comparison, retirements, championship,
+    results). "How fast is a Formula 1 car?" is the example: asking the user to rephrase it leads nowhere, so the
+    gate refuses it. "Who won the championship?" is not such a message: it only lacks its season, which is asked for.
+    """
+    if signals.any_entity or signals.timed or signals.he or signals.they:
+        return False
+    text = signals.residual
+    return not any(pattern.search(text) for pattern in (PREDICT, PIT, COMPARE, DNF, _SEASON, _RESULTS))
+
+
 def classify_rules(signals: Signals, cached_intent: str | None = None) -> tuple[str | None, float, str, bool]:
     """Return (intent or None, confidence, the rule that fired, whether the message is a follow-up).
 
