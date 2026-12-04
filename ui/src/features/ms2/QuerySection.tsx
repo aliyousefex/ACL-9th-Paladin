@@ -118,7 +118,7 @@ export function QuerySection({ data, onFocusEntity }: QuerySectionProps) {
             onSelect={(node) => setSelectedEntityId(node?.id ?? null)}
             onHoverNode={(id) => setHoverEntityId(id)}
             onFocusNode={(node) => onFocusEntity(node.kind, node.rawId, node.label)}
-            minHeight={480}
+            minHeight={560}
           />
         </div>
 

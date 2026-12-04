@@ -390,6 +390,10 @@ export function Ms2GraphCanvas({
 
     let disposed = false;
 
+    // Pre-compute static final label placement once per (layout, view) to keep 450 ms tween frames < 2 ms CPU
+    let cachedLabelViewKey = "";
+    let cachedPlaced = placeLabels(nodes, initialView, w, h, layout.lanePitch, null).placed;
+
     const draw = () => {
       if (disposed) return;
       const ctx = canvas.getContext("2d");
@@ -684,16 +688,23 @@ export function Ms2GraphCanvas({
         ctx.restore();
       }
 
-      // 5. Collision-tested crisp labels (never over images; respects LOD)
-      const measureWidth = (text: string, sizePx: number) => {
-        ctx.font = `600 ${sizePx}px "Barlow Condensed", "Arial Narrow", sans-serif`;
-        return ctx.measureText(text).width;
-      };
-      const { placed } = placeLabels(renderNodes, view, w, h, layout.lanePitch, activeFocusId, measureWidth);
+      // 5. Collision-tested crisp labels (cached during tween frames for rock-solid 60 fps)
+      const viewKey = `${view.tx.toFixed(1)}:${view.ty.toFixed(1)}:${view.scale.toFixed(4)}:${activeFocusId ?? ""}`;
+      if (ease >= 1 && viewKey !== cachedLabelViewKey) {
+        const measureWidth = (text: string, sizePx: number) => {
+          ctx.font = `600 ${sizePx}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+          return ctx.measureText(text).width;
+        };
+        cachedPlaced = placeLabels(nodes, view, w, h, layout.lanePitch, activeFocusId, measureWidth).placed;
+        cachedLabelViewKey = viewKey;
+      }
+      const placed = cachedPlaced;
+      const finalById = new Map(nodes.map((n) => [n.id, n]));
 
       for (const lbl of placed) {
         const node = renderById.get(lbl.nodeId);
         if (!node) continue;
+        const finalNode = finalById.get(lbl.nodeId) ?? node;
         const effD = node.diameter * scale;
         const lod = spriteLod(effD);
         if (lod === "dot" && lbl.nodeId !== activeFocusId) continue;
@@ -701,9 +712,15 @@ export function Ms2GraphCanvas({
           continue;
         }
 
+        // Shift cached label with the node's live tween position during 450 ms transitions
+        const dxScreen = (node.x - finalNode.x) * scale;
+        const dyScreen = (node.y - finalNode.y) * scale;
+        const drawX = lbl.x + dxScreen;
+        const drawY = lbl.y + dyScreen;
+
         const dimmed = isDimmed(lbl.nodeId);
         const lineH = 13;
-        const startY = lbl.y - ((lbl.lines.length - 1) * lineH) / 2;
+        const startY = drawY - ((lbl.lines.length - 1) * lineH) / 2;
 
         ctx.save();
         ctx.globalAlpha = (dimmed ? 0.25 : 1) * node.alpha;
@@ -724,7 +741,7 @@ export function Ms2GraphCanvas({
                 : line.tone === "steel"
                   ? INK_STEEL
                   : INK_LIGHT;
-          ctx.fillText(line.text, lbl.x, startY + idx * lineH);
+          ctx.fillText(line.text, drawX, startY + idx * lineH);
         });
         ctx.restore();
       }

@@ -459,9 +459,9 @@ export function layoutScene(scene: Scene, options: LayoutOptions = {}): LayoutRe
   // Wrap into 2 rows below 700 px or when lane count > 12 (Section 6.1)
   const twoRows = viewportWidth < 700 || laneOrder.length > 12;
   const colsPerRow = twoRows ? Math.ceil(laneOrder.length / 2) : Math.max(1, laneOrder.length);
-  const lanePitch = viewportWidth > 1100 ? 114 : viewportWidth < 700 ? 104 : 96;
-  const driverStepY = viewportWidth > 1100 ? 138 : 132;
-  const logoToFirstDriverY = viewportWidth > 1100 ? 120 : 114;
+  const lanePitch = viewportWidth > 1100 ? 114 : twoRows ? 102 : 96;
+  const driverStepY = viewportWidth > 1100 ? 138 : twoRows ? 110 : 132;
+  const logoToFirstDriverY = viewportWidth > 1100 ? 120 : twoRows ? 96 : 114;
 
   // Determine max drivers in any single lane per row so rows never collide vertically
   const driversByCons = new Map<number, NodeSpec[]>();
@@ -483,8 +483,8 @@ export function layoutScene(scene: Scene, options: LayoutOptions = {}): LayoutRe
     return m;
   };
 
-  const row0Depth = logoToFirstDriverY + (maxDriversPerRow(0) - 1) * driverStepY + 86;
-  const rowGapY = row0Depth + 44;
+  const row0Depth = logoToFirstDriverY + (maxDriversPerRow(0) - 1) * driverStepY + (twoRows ? 64 : 86);
+  const rowGapY = row0Depth + (twoRows ? 28 : 44);
 
   const laneCoord = (laneIdx: number) => {
     const row = twoRows ? Math.floor(laneIdx / colsPerRow) : 0;

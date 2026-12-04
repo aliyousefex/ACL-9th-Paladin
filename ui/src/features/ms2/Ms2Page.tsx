@@ -237,12 +237,12 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
   );
 
   return (
-    <div className="ms2-page mx-auto max-w-[1460px] px-4 pt-20 pb-24 sm:px-6 lg:px-8">
+    <div className="ms2-page mx-auto max-w-[1460px] px-4 pt-[72px] pb-24 sm:px-6 lg:px-8">
       {/* Compact single-line scrolling section index below 1100 px (P11) */}
       <nav
         aria-label="Page sections"
         tabIndex={0}
-        className="sticky top-[68px] z-20 -mx-4 mb-6 flex items-center gap-5 overflow-x-auto border-b border-line bg-paper px-4 sm:-mx-6 sm:px-6 min-[1100px]:hidden"
+        className="sticky top-[68px] z-20 -mx-4 mb-3 flex items-center gap-5 overflow-x-auto border-b border-line bg-paper px-4 sm:-mx-6 sm:px-6 min-[1100px]:hidden"
       >
         {SECTIONS.map((s) => {
           const current = activeSection === s.id;
