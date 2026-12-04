@@ -1,0 +1,118 @@
+{
+  "timestamp": "2026-12-04T14:46:36.155Z",
+  "consoleErrors": [],
+  "cockpitResolutions": [
+    {
+      "width": 1280,
+      "height": 720,
+      "dpr": 1.5,
+      "speedKmh": 197.4
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "dpr": 1.5,
+      "speedKmh": 212.3
+    }
+  ],
+  "weatherChecks": [
+    {
+      "weather": "heavy_rain",
+      "timeOfDay": "night",
+      "wetness": 1
+    },
+    {
+      "weather": "dry",
+      "timeOfDay": "golden_hour",
+      "wetness": 0
+    },
+    {
+      "weather": "fog",
+      "timeOfDay": "day",
+      "wetness": 0.22
+    }
+  ],
+  "circuitSwitches": [
+    {
+      "id": "monza",
+      "switchMs": 2157,
+      "circuitId": "monza",
+      "geoms": 167,
+      "textures": 70,
+      "draws": 256,
+      "finite": true
+    },
+    {
+      "id": "spa",
+      "switchMs": 2004,
+      "circuitId": "spa",
+      "geoms": 133,
+      "textures": 71,
+      "draws": 241,
+      "finite": true
+    },
+    {
+      "id": "suzuka",
+      "switchMs": 2610,
+      "circuitId": "suzuka",
+      "geoms": 146,
+      "textures": 75,
+      "draws": 255,
+      "finite": true
+    },
+    {
+      "id": "monaco",
+      "switchMs": 1831,
+      "circuitId": "monaco",
+      "geoms": 136,
+      "textures": 76,
+      "draws": 222,
+      "finite": true
+    },
+    {
+      "id": "silverstone",
+      "switchMs": 1715,
+      "circuitId": "silverstone",
+      "geoms": 178,
+      "textures": 79,
+      "draws": 288,
+      "finite": true
+    }
+  ],
+  "stress": {
+    "cpu4xChase": {
+      "frames": 52,
+      "fps": 17.3,
+      "meanMs": 57.96,
+      "p95Ms": 116.5,
+      "relDistJerkM": 0.0021
+    },
+    "resizeOk": true
+  },
+  "routes": [
+    {
+      "route": "/ms2",
+      "title": "Paladin · F1 Podium Predictor",
+      "newErrors": 0
+    },
+    {
+      "route": "/circuits",
+      "title": "Circuits · Paladin · F1 Podium Predictor",
+      "newErrors": 0
+    },
+    {
+      "route": "/methodology",
+      "title": "Paladin · F1 Podium Predictor",
+      "newErrors": 0
+    },
+    {
+      "route": "/archive",
+      "title": "Paladin · F1 Podium Predictor",
+      "newErrors": 0
+    }
+  ],
+  "hudAndRadar": {
+    "hudVisible": true,
+    "radarMode": "radar"
+  }
+}

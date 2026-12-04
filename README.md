@@ -1074,3 +1074,56 @@ The core files intended for review are:
 - `data/raw/*.csv`
 
 Before submission, confirm that the Kaggle notebook link and GitHub repository link are accessible to the evaluator.
+
+## 3D F1 Simulation, Benchmark, and Milestone 2 (`/ms2`)
+
+The web application lives inside `ui/` (always run `npm` commands inside `ui/` or pass `--prefix ui`).
+
+### Install and Run Locally
+
+```powershell
+cd ui
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5173/` for the homepage (which mounts the 3D F1 simulation in `ui/src/features/home/racing/`), and `http://localhost:5173/ms2` (or `#/ms2`) for the separate Milestone 2 Knowledge Graph page (`ui/src/features/ms2/`).
+
+### Test, Build, and Reproducible Benchmark
+
+```powershell
+# All 482 unit tests (vehicle physics, 120 Hz timing/springs, circuits, palette/typography, MS2 parity)
+npm test --prefix ui
+
+# Production TypeScript check and Vite build
+npm run build --prefix ui
+
+# Reproducible 5-camera smoothness and performance benchmark (writes docs/evidence/bench-*.json)
+npm run bench:racing --prefix ui -- --tag after
+
+# Milestone 2 end-to-end, direct /ms2 reload, and axe-core WCAG 2.2 AA Playwright suite
+cd ui
+npx playwright test e2e/ms2.spec.ts --project=desktop-1440
+```
+
+### Static Hosting Deployment (Direct `/ms2` Path Rewrite)
+
+Hash links (`#/ms2`) work out of the box on any static host. To support direct path visits and browser reloads on `/ms2` in production (already verified in Vite dev and `vite preview`), configure your static host to rewrite unknown paths to `/index.html`:
+
+- **Netlify (`ui/public/_redirects`)**: `/* /index.html 200`
+- **Vercel (`vercel.json`)**: `{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }`
+- **Nginx**: `try_files $uri $uri/ /index.html;`
+
+### Engineering Documentation (`docs/` and `CHANGELOG.md`)
+
+- `docs/00-audit.md`: Full architecture audit and frame-timing pipeline trace.
+- `docs/01-plan.md`: Prioritized overhaul execution plan and risk log.
+- `docs/02-research.md`: Engineering research, trade-off tables, and cited references.
+- `docs/03-performance.md`: Before/after 5-camera benchmark tables, ablations, and stress tests (`docs/evidence/`).
+- `docs/04-circuits.md`: All 27 driveable circuits, open-data sources, exclusions, and weather options.
+- `docs/05-physics.md`: Pacejka, load transfer, ground-effect ride height, sparks, and automated validation.
+- `docs/06-licenses.md`: Complete code, texture, circuit, portrait, logo, and font provenance.
+- `docs/07-limitations.md`: Honest technical limitations and next engineering steps.
+- `docs/08-demo.md`: 3-minute hackathon panel demo script with measured impact summary.
+- `CHANGELOG.md`: Categorized summary of all changes.
+
