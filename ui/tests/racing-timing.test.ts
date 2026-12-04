@@ -8,6 +8,12 @@ import {
   smoothDampAngle,
   stepFixedAccumulator,
 } from "../src/features/home/racing/timing.ts";
+import {
+  DEFAULT_RACING_PREFS,
+  loadRacingPrefs,
+  saveRacingPrefs,
+  type RacingPrefs,
+} from "../src/features/home/racing/circuitCatalog.ts";
 
 test("critically damped spring approaches target monotonically with zero overshoot and framerate invariance", () => {
   const simulate = (hz: number) => {
@@ -83,4 +89,80 @@ test("gamepad deadzone curve suppresses stick drift and preserves full range", (
   assert.equal(fpsCapIntervalMs(0), 0);
   assert.ok(Math.abs(fpsCapIntervalMs(60) - 16.6667) < 0.01);
   assert.ok(Math.abs(fpsCapIntervalMs(30) - 33.3333) < 0.01);
+});
+
+test("high-refresh 120/144 Hz and variable-rate interpolation produce smooth steady-speed displacement", () => {
+  const FIXED_DT = 1 / 120;
+  const speed = 88; // 317 km/h steady straight
+
+  const measureRate = (dts: number[]) => {
+    let prevPos = 0;
+    let currPos = 0;
+    let accum = 0;
+    const rendered: number[] = [];
+    for (const rawDt of dts) {
+      const res = stepFixedAccumulator(accum, rawDt, FIXED_DT, 0.05, 6);
+      accum = res.accum;
+      for (let s = 0; s < res.steps; s++) {
+        prevPos = currPos;
+        currPos += speed * FIXED_DT;
+      }
+      rendered.push(prevPos + (currPos - prevPos) * res.alpha);
+    }
+    // After the 1-step interpolation buffer primes, normalized per-frame velocity matches exact car speed
+    const velocities: number[] = [];
+    for (let i = 2; i < rendered.length; i++) {
+      velocities.push((rendered[i] - rendered[i - 1]) / dts[i]);
+    }
+    const maxErr = Math.max(...velocities.map((v) => Math.abs(v - speed)));
+    return maxErr;
+  };
+
+  const err144 = measureRate(Array.from({ length: 120 }, () => 1 / 144));
+  const err120 = measureRate(Array.from({ length: 120 }, () => 1 / 120));
+  const jittery = measureRate(Array.from({ length: 120 }, (_, i) => (i % 3 === 0 ? 0.019 : i % 3 === 1 ? 0.015 : 0.0167)));
+  assert.ok(err144 < 1e-6, `144 Hz interpolated velocity error=${err144}`);
+  assert.ok(err120 < 1e-6, `120 Hz interpolated velocity error=${err120}`);
+  assert.ok(jittery < 1e-6, `jittery variable-rate velocity error=${jittery}`);
+});
+
+test("race settings persistence saves, restores, and sanitizes malformed localStorage values", () => {
+  const store = new Map<string, string>();
+  const mockWindow = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+    },
+  };
+  const orig = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = mockWindow;
+  try {
+    assert.deepEqual(loadRacingPrefs(), DEFAULT_RACING_PREFS, "defaults when storage is empty");
+
+    const custom: RacingPrefs = {
+      circuitId: "suzuka",
+      weather: "heavy_rain",
+      timeOfDay: "night",
+      compound: "wet",
+      quality: "ultra",
+      fpsCap: 60,
+      mapMode: "radar",
+      mapSize: "large",
+      perfHud: true,
+    };
+    saveRacingPrefs(custom);
+    assert.deepEqual(loadRacingPrefs(), custom, "round-trips every saved race option");
+
+    // Malformed / invalid entries fall back safely to defaults
+    store.set(
+      "paladin:racing-prefs:v1",
+      JSON.stringify({ circuitId: "nonexistent", weather: "tornado", fpsCap: 999, mapMode: "3d" }),
+    );
+    assert.deepEqual(loadRacingPrefs(), DEFAULT_RACING_PREFS, "invalid stored values fall back cleanly");
+  } finally {
+    if (orig === undefined) delete (globalThis as { window?: unknown }).window;
+    else (globalThis as { window?: unknown }).window = orig;
+  }
 });

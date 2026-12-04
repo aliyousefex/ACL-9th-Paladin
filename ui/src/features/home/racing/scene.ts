@@ -215,9 +215,9 @@ interface PresetConfig {
 }
 
 const PRESET_CONFIG: Record<QualityPreset, PresetConfig> = {
-  low: { dprCap: 1.0, shadows: false, shadowSize: 512, shadowRadius: 50, shadowEveryN: 3, useComposerInDryDay: false, bloom: false, samples: 0, worldQuality: "low" },
-  medium: { dprCap: 1.25, shadows: true, shadowSize: 1024, shadowRadius: 54, shadowEveryN: 3, useComposerInDryDay: false, bloom: false, samples: 2, worldQuality: "medium" },
-  auto: { dprCap: 1.5, shadows: true, shadowSize: 1024, shadowRadius: 52, shadowEveryN: 3, useComposerInDryDay: false, bloom: true, samples: 2, worldQuality: "medium" },
+  low: { dprCap: 1.0, shadows: false, shadowSize: 512, shadowRadius: 50, shadowEveryN: 4, useComposerInDryDay: false, bloom: false, samples: 0, worldQuality: "low" },
+  medium: { dprCap: 1.25, shadows: true, shadowSize: 1024, shadowRadius: 54, shadowEveryN: 4, useComposerInDryDay: false, bloom: false, samples: 2, worldQuality: "medium" },
+  auto: { dprCap: 1.5, shadows: true, shadowSize: 1024, shadowRadius: 52, shadowEveryN: 4, useComposerInDryDay: false, bloom: true, samples: 2, worldQuality: "medium" },
   high: { dprCap: 1.5, shadows: true, shadowSize: 1024, shadowRadius: 52, shadowEveryN: 2, useComposerInDryDay: true, bloom: true, samples: 2, worldQuality: "high" },
   ultra: { dprCap: 2.0, shadows: true, shadowSize: 2048, shadowRadius: 58, shadowEveryN: 1, useComposerInDryDay: true, bloom: true, samples: 4, worldQuality: "high" },
 };

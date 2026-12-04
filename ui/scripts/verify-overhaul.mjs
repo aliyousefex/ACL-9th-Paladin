@@ -119,7 +119,20 @@ async function main() {
     await page.keyboard.press("KeyF");
     results.hudAndRadar = { hudVisible, radarMode };
 
-    // 3. Weather x Time-of-Day checks
+    // 3. Weather x Time-of-Day checks + Quality extremes (low & ultra) + Slow-motion replay
+    results.qualityExtremes = [];
+    for (const q of ["low", "ultra"]) {
+      await page.evaluate(async (preset) => {
+        window.__PALADIN_BENCH__.setQuality(preset);
+        window.__PALADIN_BENCH__.setCamera("chase");
+        await window.__PALADIN_BENCH__.setConditions("heavy_rain", "night");
+      }, q);
+      await page.waitForTimeout(350);
+      const st = await page.evaluate(() => window.__PALADIN_BENCH__.getState());
+      results.qualityExtremes.push({ quality: st.quality, dpr: st.dpr, weather: st.weatherCondition, tod: st.timeOfDay });
+    }
+    await page.evaluate(() => window.__PALADIN_BENCH__.setQuality("auto"));
+
     for (const cfg of [
       { weather: "heavy_rain", tod: "night", cam: "chase", shot: "night-rain-chase.png" },
       { weather: "dry", tod: "golden_hour", cam: "tcam", shot: "golden-hour-tcam.png" },
@@ -138,6 +151,20 @@ async function main() {
         wetness: Number(st.wetness.toFixed(2)),
       });
     }
+
+    // Slow-motion instant replay verification (KeyR -> 0.25x speed)
+    await hero.focus();
+    await page.keyboard.press("KeyR");
+    await page.waitForTimeout(350);
+    const replayVisible = await page.locator("[data-replay-bar]").isVisible();
+    if (replayVisible) {
+      await page.locator("[data-replay-bar] button", { hasText: "0.25x" }).click();
+      await page.waitForTimeout(350);
+      await hero.screenshot({ path: resolve(shotDir, "replay-slowmo.png") });
+      await page.keyboard.press("KeyR");
+      await page.waitForTimeout(200);
+    }
+    results.replaySlowMoOk = replayVisible;
 
     // Reset to dry day for circuit checks
     await page.evaluate(async () => {
@@ -226,6 +253,11 @@ async function main() {
         await page.waitForSelector("section#ms2-opening canvas", { timeout: 15000 });
         await page.waitForTimeout(400);
         await page.screenshot({ path: resolve(shotDir, "ms2-desktop.png") });
+        // Also capture mobile 390x844 direct /ms2 layout
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: resolve(shotDir, "ms2-mobile.png") });
+        await page.setViewportSize({ width: 1440, height: 900 });
       }
       const title = await page.title();
       results.routes.push({ route, title, newErrors: results.consoleErrors.length - errsBefore });

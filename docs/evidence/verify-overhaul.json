@@ -1,18 +1,18 @@
 {
-  "timestamp": "2026-12-04T14:46:36.155Z",
+  "timestamp": "2026-12-04T15:04:19.927Z",
   "consoleErrors": [],
   "cockpitResolutions": [
     {
       "width": 1280,
       "height": 720,
       "dpr": 1.5,
-      "speedKmh": 197.4
+      "speedKmh": 198.2
     },
     {
       "width": 1920,
       "height": 1080,
       "dpr": 1.5,
-      "speedKmh": 212.3
+      "speedKmh": 212.2
     }
   ],
   "weatherChecks": [
@@ -35,7 +35,7 @@
   "circuitSwitches": [
     {
       "id": "monza",
-      "switchMs": 2157,
+      "switchMs": 2461,
       "circuitId": "monza",
       "geoms": 167,
       "textures": 70,
@@ -44,16 +44,16 @@
     },
     {
       "id": "spa",
-      "switchMs": 2004,
+      "switchMs": 2422,
       "circuitId": "spa",
       "geoms": 133,
       "textures": 71,
-      "draws": 241,
+      "draws": 220,
       "finite": true
     },
     {
       "id": "suzuka",
-      "switchMs": 2610,
+      "switchMs": 2989,
       "circuitId": "suzuka",
       "geoms": 146,
       "textures": 75,
@@ -62,16 +62,16 @@
     },
     {
       "id": "monaco",
-      "switchMs": 1831,
+      "switchMs": 2225,
       "circuitId": "monaco",
       "geoms": 136,
       "textures": 76,
-      "draws": 222,
+      "draws": 243,
       "finite": true
     },
     {
       "id": "silverstone",
-      "switchMs": 1715,
+      "switchMs": 2283,
       "circuitId": "silverstone",
       "geoms": 178,
       "textures": 79,
@@ -81,11 +81,11 @@
   ],
   "stress": {
     "cpu4xChase": {
-      "frames": 52,
-      "fps": 17.3,
-      "meanMs": 57.96,
-      "p95Ms": 116.5,
-      "relDistJerkM": 0.0021
+      "frames": 20,
+      "fps": 7.1,
+      "meanMs": 139.88,
+      "p95Ms": 183.4,
+      "relDistJerkM": 0.015
     },
     "resizeOk": true
   },
@@ -114,5 +114,20 @@
   "hudAndRadar": {
     "hudVisible": true,
     "radarMode": "radar"
-  }
+  },
+  "qualityExtremes": [
+    {
+      "quality": "low",
+      "dpr": 1,
+      "weather": "heavy_rain",
+      "tod": "night"
+    },
+    {
+      "quality": "ultra",
+      "dpr": 2,
+      "weather": "heavy_rain",
+      "tod": "night"
+    }
+  ],
+  "replaySlowMoOk": true
 }

@@ -32,6 +32,6 @@ We diagnosed and fixed the root causes of lag, frame-to-frame third-person chopp
 
 ### 2:45 to 3:00 | Reproducible Verification & Q&A Readiness
 - Point judges to the single-command verification artifacts:
-  - `npm test --prefix ui` (482/482 unit tests covering physics envelopes, Pacejka/ground effect, timing/springs, circuits, palette/typography, and MS2 parity).
-  - `npm run bench:racing --prefix ui` (reproducible 5-camera Playwright benchmark writing JSON + screenshots to `docs/evidence/`).
-  - `docs/00-audit.md` through `docs/07-limitations.md` for full engineering transparency.
+  - `npm test --prefix ui` (484/484 unit tests covering physics envelopes, Pacejka/ground effect, 120/144 Hz interpolation/springs, settings persistence, circuits, palette/typography, and MS2 parity).
+  - `npm run bench:racing:check --prefix ui` (reproducible 5-camera Playwright benchmark and automated threshold regression gate writing JSON + screenshots to `docs/evidence/`).
+  - `vercel.json` (production `/ms2` SPA rewrite rule) and `docs/00-audit.md` through `docs/07-limitations.md` for full engineering transparency.

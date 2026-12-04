@@ -4,6 +4,24 @@ All measurements in this report come directly from executing the reproducible Pl
 
 ## 1. Before vs After Summary (All 5 Camera Modes)
 
+```mermaid
+xychart-beta
+    title "p99 Frame Time Before vs After (ms, lower is better)"
+    x-axis ["Cockpit", "T-Cam", "Chase", "TV Cam", "Heli"]
+    y-axis "Milliseconds" 0 --> 190
+    bar [183.5, 49.9, 50.0, 49.8, 50.1]
+    bar [16.9, 16.9, 16.9, 16.9, 16.9]
+```
+
+```mermaid
+xychart-beta
+    title "1% Low FPS Before vs After (higher is better, 60 Hz display)"
+    x-axis ["Cockpit", "T-Cam", "Chase", "TV Cam", "Heli"]
+    y-axis "1% Low FPS" 0 --> 65
+    bar [4.2, 8.2, 10.6, 18.0, 6.4]
+    bar [58.9, 59.1, 59.1, 58.9, 58.8]
+```
+
 | Camera Mode | Metric | Before (`bench-before.json`) | After (`bench-after.json`) | Change |
 | --- | --- | --- | --- | --- |
 | **Cockpit** | Mean FPS / Median ms | 43.9 FPS / 16.7 ms | **60.0 FPS / 16.7 ms** | +36.7% FPS |
@@ -76,5 +94,5 @@ Baseline inspection of `docs/evidence/before/cockpit-speed.png` revealed that `a
 
 ## 5. Automated Smoothness and Timing Regression Guards
 
-- `ui/tests/racing-timing.test.ts`: Verifies critically damped spring zero-overshoot, monotonicity, framerate invariance across 30/60/120 Hz, angular wrap shortest-arc convergence, fixed-timestep spike clamping, tab-switch accumulator reset, and gamepad deadzone/curve shaping.
-- `npm run bench:racing --prefix ui`: Reproducible single-command benchmark that logs full per-camera timing and motion-smoothness JSON for regression checks.
+- `ui/tests/racing-timing.test.ts`: Verifies critically damped spring zero-overshoot, monotonicity, framerate invariance across 30/60/120 Hz, 120/144 Hz and variable-rate steady-speed interpolation, angular wrap shortest-arc convergence, fixed-timestep spike clamping, tab-switch accumulator reset, gamepad deadzone/curve shaping, and `localStorage` settings persistence.
+- `npm run bench:racing:check --prefix ui`: Reproducible single-command CI regression gate (`ui/scripts/bench-racing.mjs --assert`) that fails with a non-zero exit code if console errors appear, any camera exceeds `p95Ms > 22 ms`, `dropPct > 5%`, `dpr < 1.25`, `chase.relDistJerkRms > 0.005 m`, `chase.screenJerkPx > 0.5 px`, `cockpit.camVertJerkRms > 0.002 m`, or in-page input latency median exceeds `42 ms`.

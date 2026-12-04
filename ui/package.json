@@ -10,6 +10,7 @@
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report ../artifacts/visual-qa/playwright-report",
     "bench:racing": "node scripts/bench-racing.mjs",
+    "bench:racing:check": "node scripts/bench-racing.mjs --tag after --assert",
     "evaluate:decision": "node scripts/evaluate-decision.ts",
     "evaluate:firmness": "node scripts/evaluate-firmness.ts"
   },

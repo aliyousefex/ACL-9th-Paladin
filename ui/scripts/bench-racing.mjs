@@ -31,6 +31,7 @@ const port = Number(argVal("--port", "4179"));
 const takeShots = args.includes("--screenshots") || tag === "before" || tag === "after";
 const baseUrl = argVal("--url", `http://127.0.0.1:${port}`);
 const useExisting = args.includes("--url");
+const assertThresholds = args.includes("--assert");
 const framesPerCam = Number(argVal("--frames", "220"));
 const cpuThrottle = Number(argVal("--cpu-throttle", "1"));
 
@@ -242,36 +243,9 @@ async function main() {
         window.__PALADIN_BENCH__.setCamera(mode);
         window.__LONG_TASKS__ = [];
       }, cam);
-      await page.waitForTimeout(450);
+      await page.waitForTimeout(500);
 
-      await page.evaluate(() => window.__PALADIN_BENCH__.startRecording());
-      await page.waitForFunction(
-        (target) => {
-          const b = window.__PALADIN_BENCH__;
-          return b && b.stopRecording && false;
-        },
-        framesPerCam,
-        { timeout: 10 },
-      ).catch(() => {});
-
-      // Poll frame count cleanly until we collect framesPerCam frames (or 8 s max)
-      const waitStart = Date.now();
-      while (Date.now() - waitStart < 8500) {
-        const count = await page.evaluate(() => {
-          const b = window.__PALADIN_BENCH__;
-          if (!b) return 0;
-          const frames = b.stopRecording();
-          const len = frames.length;
-          b.startRecording();
-          // Re-insert frames so we don't lose them
-          return len;
-        });
-        // Better: just sleep for target duration based on ~60 fps
-        void count;
-        break;
-      }
-
-      // Record 3800 ms (~225 frames at 60 FPS) cleanly BEFORE taking screenshots so Playwright readback never pollutes frame timings
+      // Record 3800 ms (~225 frames at 60 FPS) with zero screenshot readbacks during timing
       await page.evaluate(() => {
         window.__LONG_TASKS__ = [];
         window.__PALADIN_BENCH__.startRecording();
@@ -284,14 +258,6 @@ async function main() {
         const mem = performance.memory ? performance.memory.usedJSHeapSize / (1024 * 1024) : 0;
         return { frames, longTasks: lt, heapMB: mem };
       });
-
-      if (takeShots) {
-        const hero = page.locator("[data-racing-hero] .racing-stage");
-        await hero.screenshot({ path: resolve(shotDir, `${cam}.png`) });
-        if (cam === "cockpit") {
-          await hero.screenshot({ path: resolve(shotDir, "cockpit-speed.png") });
-        }
-      }
 
       cameraResults[cam] = summarizeCamera(data.frames, data.longTasks, data.heapMB);
       rawTraces[cam] = data.frames.slice(0, 120).map((f) => ({
@@ -306,25 +272,42 @@ async function main() {
       }));
     }
 
-    // Input-to-render latency test (5 trials using real keyboard events)
+    // Capture evidence screenshots in a dedicated pass AFTER all timing measurements complete
+    if (takeShots) {
+      const hero = page.locator("[data-racing-hero] .racing-stage");
+      for (const cam of CAMERAS) {
+        await page.evaluate((mode) => window.__PALADIN_BENCH__.setCamera(mode), cam);
+        await page.waitForTimeout(350);
+        await hero.screenshot({ path: resolve(shotDir, `${cam}.png`) });
+        if (cam === "cockpit") {
+          await hero.screenshot({ path: resolve(shotDir, "cockpit-speed.png") });
+        }
+      }
+    }
+
+    // Input-to-render latency test (5 trials measuring BOTH in-page keydown->render AND full Playwright IPC->render)
     await page.evaluate(() => {
       window.__PALADIN_BENCH__.setCamera("cockpit");
+      window.__LAST_KEYDOWN_TS__ = 0;
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "KeyD") window.__LAST_KEYDOWN_TS__ = performance.now();
+      }, true);
     });
     const stage = page.locator("[data-racing-hero] .racing-stage");
     await stage.click();
     await page.waitForTimeout(250);
 
     const inputLatencies = [];
+    const inPageLatencies = [];
     for (let trial = 0; trial < 5; trial++) {
       await page.keyboard.up("KeyD");
       await page.keyboard.up("KeyA");
       await page.waitForTimeout(180);
 
-      const baselineYaw = await page.evaluate(() => {
+      await page.evaluate(() => {
+        window.__LAST_KEYDOWN_TS__ = 0;
         window.__PALADIN_BENCH__.startRecording();
-        return null;
       });
-      void baselineYaw;
       await page.waitForTimeout(60);
 
       const tPress = await page.evaluate(() => performance.now());
@@ -334,22 +317,30 @@ async function main() {
 
       const latency = await page.evaluate((pressTs) => {
         const frames = window.__PALADIN_BENCH__.stopRecording();
-        const before = frames.filter((f) => f.t < pressTs);
+        const keyTs = window.__LAST_KEYDOWN_TS__ || pressTs;
+        const before = frames.filter((f) => f.t < keyTs);
         const baseYaw = before.length ? before[before.length - 1].renderedWheelYaw : 0;
-        const firstMoved = frames.find((f) => f.t >= pressTs && Math.abs(f.renderedWheelYaw - baseYaw) > 0.002);
-        return firstMoved ? firstMoved.t - pressTs : null;
+        const firstMoved = frames.find((f) => f.t >= keyTs && Math.abs(f.renderedWheelYaw - baseYaw) > 0.002);
+        return firstMoved
+          ? { ipcMs: firstMoved.t - pressTs, inPageMs: firstMoved.t - keyTs }
+          : null;
       }, tPress);
 
-      if (latency !== null && latency >= 0 && latency < 250) {
-        inputLatencies.push(Number(latency.toFixed(2)));
+      if (latency !== null) {
+        if (latency.ipcMs >= 0 && latency.ipcMs < 250) inputLatencies.push(Number(latency.ipcMs.toFixed(2)));
+        if (latency.inPageMs >= 0 && latency.inPageMs < 250) inPageLatencies.push(Number(latency.inPageMs.toFixed(2)));
       }
     }
 
     const sortedLat = [...inputLatencies].sort((a, b) => a - b);
+    const sortedInPage = [...inPageLatencies].sort((a, b) => a - b);
     const inputLatencySummary = {
       trials: inputLatencies,
       medianMs: Number(percentile(sortedLat, 50).toFixed(2)),
       p95Ms: Number(percentile(sortedLat, 95).toFixed(2)),
+      inPageTrials: inPageLatencies,
+      inPageMedianMs: Number(percentile(sortedInPage, 50).toFixed(2)),
+      inPageP95Ms: Number(percentile(sortedInPage, 95).toFixed(2)),
     };
 
     const report = {
@@ -368,7 +359,9 @@ async function main() {
     writeFileSync(outPath, JSON.stringify(report, null, 2));
 
     console.log(`\n=== Paladin F1 Benchmark (${tag}) ===`);
-    console.log(`Load time: ${loadMs} ms | Console errors: ${consoleErrors.length} | Input latency median: ${inputLatencySummary.medianMs} ms (p95 ${inputLatencySummary.p95Ms} ms)`);
+    console.log(
+      `Load time: ${loadMs} ms | Console errors: ${consoleErrors.length} | In-page input latency median: ${inputLatencySummary.inPageMedianMs} ms (p95 ${inputLatencySummary.inPageP95Ms} ms) | E2E IPC median: ${inputLatencySummary.medianMs} ms`,
+    );
     console.table(
       Object.fromEntries(
         Object.entries(cameraResults).map(([k, v]) => [
@@ -391,6 +384,33 @@ async function main() {
       ),
     );
     console.log(`Saved report to ${outPath}`);
+
+    if (assertThresholds) {
+      const failures = [];
+      if (consoleErrors.length > 0) failures.push(`consoleErrors=${consoleErrors.length} (expected 0)`);
+      for (const [cam, m] of Object.entries(cameraResults)) {
+        const dropPct = (m.droppedFrames / Math.max(1, m.frames)) * 100;
+        if (m.p95Ms > 22) failures.push(`${cam}.p95Ms=${m.p95Ms} > 22`);
+        if (dropPct > 5) failures.push(`${cam}.dropPct=${dropPct.toFixed(1)}% > 5%`);
+        if (m.dpr < 1.25) failures.push(`${cam}.dpr=${m.dpr} < 1.25`);
+      }
+      if (cameraResults.chase.relDistJerkRms > 0.005) {
+        failures.push(`chase.relDistJerkRms=${cameraResults.chase.relDistJerkRms} > 0.005`);
+      }
+      if (cameraResults.chase.screenJerkPx > 0.5) {
+        failures.push(`chase.screenJerkPx=${cameraResults.chase.screenJerkPx} > 0.5`);
+      }
+      if (cameraResults.cockpit.camVertJerkRms > 0.002) {
+        failures.push(`cockpit.camVertJerkRms=${cameraResults.cockpit.camVertJerkRms} > 0.002`);
+      }
+      if (inputLatencySummary.inPageMedianMs > 42) {
+        failures.push(`inputLatency.inPageMedianMs=${inputLatencySummary.inPageMedianMs} > 42`);
+      }
+      if (failures.length > 0) {
+        throw new Error(`Smoothness regression threshold check failed:\n - ${failures.join("\n - ")}`);
+      }
+      console.log("PASS: All smoothness, frame pacing, motion jerk, DPR, and input latency regression thresholds satisfied.");
+    }
   } finally {
     await browser.close();
     if (server) server.kill();
