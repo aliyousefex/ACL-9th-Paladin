@@ -24,11 +24,15 @@ export function QuerySection({ data, onFocusEntity }: QuerySectionProps) {
   const [copiedNum, setCopiedNum] = useState<number | null>(null);
   const [hoverEntityId, setHoverEntityId] = useState<string | null>(null);
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
+  const [showAllQ4, setShowAllQ4] = useState(false);
 
   const questions = data.ms2.questions;
   const activeQuestion: QuestionBlock = questions.find((q) => q.number === activeNum) ?? questions[0];
 
-  const queryScene = useMemo(() => buildQueryScene(data, activeNum), [data, activeNum]);
+  const queryScene = useMemo(
+    () => buildQueryScene(data, activeNum, { showAllQ4 }),
+    [data, activeNum, showAllQ4],
+  );
   const tokens = useMemo(() => tokenizeCypher(activeQuestion.cypher), [activeQuestion.cypher]);
 
   const copyQuery = async () => {
@@ -106,7 +110,7 @@ export function QuerySection({ data, onFocusEntity }: QuerySectionProps) {
         className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-12"
       >
         {/* Sticky graph column: first in DOM on mobile (<md) via order so it sits above results below 800px, right column on lg+ */}
-        <div className="order-1 min-w-0 lg:sticky lg:top-24 lg:order-2 lg:col-span-5">
+        <div className="order-1 min-w-0 lg:sticky lg:top-24 lg:order-2 lg:col-span-6">
           <Ms2GraphCanvas
             scene={queryScene}
             selectedId={selectedEntityId}
@@ -114,12 +118,12 @@ export function QuerySection({ data, onFocusEntity }: QuerySectionProps) {
             onSelect={(node) => setSelectedEntityId(node?.id ?? null)}
             onHoverNode={(id) => setHoverEntityId(id)}
             onFocusNode={(node) => onFocusEntity(node.kind, node.rawId, node.label)}
-            minHeight={420}
+            minHeight={480}
           />
         </div>
 
         {/* Left column: query heading, Cypher, and result visualization */}
-        <div className="order-2 min-w-0 space-y-6 lg:order-1 lg:col-span-7">
+        <div className="order-2 min-w-0 space-y-6 lg:order-1 lg:col-span-6">
           <div>
             <h3 className="ms2-h3">{activeQuestion.title}</h3>
             <p className="mt-1.5 max-w-[68ch] text-[0.98rem] leading-relaxed text-steel">{activeQuestion.question}</p>
@@ -165,6 +169,8 @@ export function QuerySection({ data, onFocusEntity }: QuerySectionProps) {
             selectedId={selectedEntityId}
             onHoverId={setHoverEntityId}
             onSelectId={setSelectedEntityId}
+            showAllMonaco={showAllQ4}
+            onToggleShowAllMonaco={() => setShowAllQ4((v) => !v)}
           />
         </div>
       </div>

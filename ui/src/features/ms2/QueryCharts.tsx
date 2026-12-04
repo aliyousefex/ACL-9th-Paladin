@@ -9,6 +9,8 @@ export interface QueryChartsProps {
   selectedId: string | null;
   onHoverId: (id: string | null) => void;
   onSelectId: (id: string | null) => void;
+  showAllMonaco?: boolean;
+  onToggleShowAllMonaco?: () => void;
 }
 
 const fmtPts = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1));
@@ -20,8 +22,15 @@ export function QueryCharts({
   selectedId,
   onHoverId,
   onSelectId,
+  showAllMonaco: controlledShowAll,
+  onToggleShowAllMonaco,
 }: QueryChartsProps) {
-  const [showAllMonaco, setShowAllMonaco] = useState(false);
+  const [localShowAll, setLocalShowAll] = useState(false);
+  const showAllMonaco = controlledShowAll ?? localShowAll;
+  const toggleShowAllMonaco = () => {
+    if (onToggleShowAllMonaco) onToggleShowAllMonaco();
+    else setLocalShowAll((v) => !v);
+  };
 
   if (question.number === 1) {
     const rows = question.rows as unknown as StandingRow[];
@@ -339,7 +348,7 @@ export function QueryCharts({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setShowAllMonaco((v) => !v)}
+            onClick={toggleShowAllMonaco}
             className="ms2-btn-control min-h-10 px-4 text-[0.86rem] font-semibold"
           >
             {showAllMonaco ? `Show top ${COLLAPSED_ROWS}` : `Show all ${rows.length} drivers`}
