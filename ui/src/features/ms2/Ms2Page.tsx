@@ -2,18 +2,12 @@ import { useMemo, useState } from "react";
 import { ErrorNote, LightsLoader } from "../../components/Bits";
 import { loadGraph, loadMilestone2, useResource } from "../../lib/data";
 import type { GraphFile } from "../../lib/graph";
-import {
-  DIAGRAM,
-  POSITIONS,
-  edgeBetween,
-  propertiesByType,
-  type Milestone2File,
-  type SchemaNode,
-} from "../../lib/knowledgeGraph";
+import type { Milestone2File } from "../../lib/knowledgeGraph";
 import { href } from "../../lib/router";
 import { EntityDetail } from "./EntityDetail";
 import { Ms2GraphCanvas } from "./Ms2GraphCanvas";
 import { QuerySection } from "./QuerySection";
+import { SchemaDiagram } from "./SchemaDiagram";
 import { SeasonScrubber } from "./SeasonScrubber";
 import { availableSeasons, constructorChanges, createMs2Data, searchMs2Entities, type EntityKind } from "./data";
 import { buildEgoScene, buildQueryScene, buildSeasonScene, filterScene, type EdgeKind, type Scene } from "./scenes";
@@ -32,14 +26,6 @@ const EDGE_KINDS: readonly { id: EdgeKind; label: string }[] = [
   { id: "teammate", label: "Teammates" },
   { id: "podiumAt", label: "Podium at" },
   { id: "path", label: "Shared path" },
-];
-
-const EXCLUDED_TABLES: readonly { file: string; reason: string }[] = [
-  { file: "lap_times.csv", reason: "Per-lap telemetry (~580k rows) is outside the 5 Milestone 2 verification questions." },
-  { file: "driver_standings.csv", reason: "Cumulative standings are derived directly from Result nodes during Cypher queries." },
-  { file: "constructor_standings.csv", reason: "Constructor totals are derivable from Result and Constructor nodes without duplication." },
-  { file: "constructor_results.csv", reason: "Per-race team point aggregates duplicate the driver-level Result fact nodes." },
-  { file: "sprint_results.csv", reason: "Omitted so Query 1 ranks 2021 Grand Prix Result points consistently with the brief." },
 ];
 
 type ExplorerTarget =
@@ -87,7 +73,6 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
     podiumAt: true,
     path: true,
   });
-  const [activeSchemaLabel, setActiveSchemaLabel] = useState<string>("Result");
 
   const baseScene: Scene = useMemo(() => {
     if (target.mode === "season") return buildSeasonScene(data, target.year, target.prevYear);
@@ -121,7 +106,6 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
 
   const entityLabels = ms2.schema.filter((s) => s.kind === "entity").length;
   const factLabels = ms2.schema.filter((s) => s.kind === "fact").length;
-  const activeSchemaNode = ms2.schema.find((s) => s.label === activeSchemaLabel) ?? ms2.schema[0];
 
   const focusEntity = (kind: EntityKind, rawId: number, label: string) => {
     setTarget({ mode: "ego", kind, rawId, label });
@@ -389,149 +373,8 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
         </div>
       </section>
 
-      {/* ------------------------------------------------------------ Interactive Schema & Ontology */}
-      <section id="ms2-schema" className="scroll-mt-24 border-b border-line py-10">
-        <h2 className="display text-[clamp(1.6rem,3vw,2.3rem)] text-ink">Neo4j schema and ontology</h2>
-        <p className="mt-1.5 max-w-[76ch] text-[0.96rem] text-steel">
-          Stable attributes live on six <strong>entity</strong> labels (Driver, Constructor, Circuit, Season, Status, Race). Per-race events live on three{" "}
-          <strong>fact</strong> labels (Result, Qualifying, PitStop) so a driver's team changes and race outcomes are never flattened onto one node. Click any label
-          to inspect its unique constraint, typed properties, and relationships.
-        </p>
-
-        <div className="mt-6 grid gap-4 lg:grid-cols-12">
-          {/* Interactive SVG diagram on md+ */}
-          <div className="min-w-0 border border-line bg-tower p-3 lg:col-span-8">
-            <div className="hidden md:block">
-              <InteractiveSchemaSvg
-                file={ms2}
-                activeLabel={activeSchemaNode.label}
-                onSelect={setActiveSchemaLabel}
-              />
-            </div>
-
-            {/* Mobile selector grid */}
-            <div className="grid grid-cols-2 gap-2 md:hidden" role="group" aria-label="Schema node labels">
-              {ms2.schema.map((node) => {
-                const active = node.label === activeSchemaNode.label;
-                return (
-                  <button
-                    key={node.label}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setActiveSchemaLabel(node.label)}
-                    className={`min-h-11 border px-3 py-2 text-left transition-colors ${
-                      active ? "border-signal bg-panel2 text-ink" : "border-line bg-panel text-steel"
-                    }`}
-                  >
-                    <span className="block font-display text-[1.05rem] font-bold">{node.label}</span>
-                    <span className="figure block text-[0.8rem] text-mute">
-                      {node.kind} · {fmt(node.count)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 border-t border-line pt-3 text-[0.84rem] text-mute">
-              <span className="inline-flex items-center gap-2">
-                <span aria-hidden className="inline-block h-3.5 w-6 border border-line2 bg-paper" /> Entity label (6)
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span aria-hidden className="inline-block h-3.5 w-6 border-2 border-steel bg-panel2" /> Fact label (3)
-              </span>
-              <span>Arrows run from the fact or race node to the entity it references.</span>
-            </div>
-          </div>
-
-          {/* Schema label inspector */}
-          <div className="min-w-0 border border-line bg-tower p-5 lg:col-span-4">
-            <div className="flex items-baseline justify-between gap-2 border-b border-line pb-3">
-              <h3 className="font-display text-[1.5rem] font-bold text-ink">:{activeSchemaNode.label}</h3>
-              <span className="figure text-[0.88rem] font-semibold text-steel">{fmt(activeSchemaNode.count)} nodes</span>
-            </div>
-            <dl className="mt-3 grid grid-cols-2 gap-3 border-b border-line pb-3 text-[0.88rem]">
-              <div>
-                <dt className="text-mute">Role</dt>
-                <dd className="font-semibold text-ink">{activeSchemaNode.kind === "fact" ? "Fact node" : "Entity node"}</dd>
-              </div>
-              <div>
-                <dt className="text-mute">Unique key</dt>
-                <dd className="font-mono text-[0.84rem] text-ink">{activeSchemaNode.key}</dd>
-              </div>
-            </dl>
-
-            <div className="mt-4">
-              <p className="text-[0.86rem] font-semibold text-ink">Typed properties ({activeSchemaNode.properties.length})</p>
-              <dl className="mt-2 space-y-2 text-[0.86rem]">
-                {propertiesByType(activeSchemaNode).map((group) => (
-                  <div key={group.type} className="border-l-2 border-line2 pl-3">
-                    <dt className="text-[0.8rem] text-mute">{group.type}</dt>
-                    <dd className="font-mono text-[0.82rem] text-steel">{group.names.join(", ")}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            <div className="mt-5 border-t border-line pt-4">
-              <p className="text-[0.86rem] font-semibold text-ink">Connected relationships</p>
-              <ul className="mt-2 space-y-1.5 text-[0.85rem]">
-                {ms2.relationships
-                  .filter((r) => r.from === activeSchemaNode.label || r.to === activeSchemaNode.label)
-                  .map((r) => (
-                    <li key={`${r.from}-${r.type}-${r.to}`} className="flex items-baseline justify-between gap-2 text-steel">
-                      <span>
-                        <span className="font-mono text-[0.8rem] text-ink">{r.from}</span>
-                        {" -> "}
-                        <span className="font-semibold text-signal-text">[:{r.type}]</span>
-                        {" -> "}
-                        <span className="font-mono text-[0.8rem] text-ink">{r.to}</span>
-                      </span>
-                      <span className="figure shrink-0 text-[0.82rem] text-mute">{fmt(r.count)}</span>
-                    </li>
-                  ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        {/* Ingestion rules & Excluded tables */}
-        <div className="mt-6 grid gap-6 lg:grid-cols-2">
-          <div className="min-w-0 border border-line bg-tower p-5">
-            <h3 className="font-display text-[1.25rem] font-bold text-ink">Ingestion and constraint rules</h3>
-            <ul className="mt-3 space-y-2 text-[0.9rem] leading-relaxed text-steel">
-              <li>
-                <strong className="text-ink">9 uniqueness constraints:</strong> every label declares{" "}
-                <code className="font-mono text-[0.84rem] text-ink">CREATE CONSTRAINT ... IS UNIQUE</code> before ingestion in{" "}
-                <code className="font-mono text-[0.84rem] text-ink">milestone_2/Create_kg.py</code>.
-              </li>
-              <li>
-                <strong className="text-ink">Idempotent loading:</strong> all nodes and relationships use{" "}
-                <code className="font-mono text-[0.84rem] text-ink">UNWIND $rows AS row MERGE</code> in 5,000-row batches so re-running the loader creates zero duplicates.
-              </li>
-              <li>
-                <strong className="text-ink">Missing-value hygiene:</strong> CSV <code className="font-mono text-[0.84rem] text-ink">\N</code> tokens and empty{" "}
-                <code className="font-mono text-[0.84rem] text-ink">q2</code>/<code className="font-mono text-[0.84rem] text-ink">q3</code> strings are converted to{" "}
-                <code className="font-mono text-[0.84rem] text-ink">None</code> so absent properties are omitted in Neo4j rather than stored as placeholder text.
-              </li>
-              <li>
-                <strong className="text-ink">Typed casting:</strong> IDs, years, positions, and laps are stored as integers; points, coordinates, and durations as floats; race dates and DOBs as Neo4j{" "}
-                <code className="font-mono text-[0.84rem] text-ink">date()</code> values.
-              </li>
-            </ul>
-          </div>
-
-          <div className="min-w-0 border border-line bg-tower p-5">
-            <h3 className="font-display text-[1.25rem] font-bold text-ink">Tables excluded from Milestone 2 (5 of 14 CSVs)</h3>
-            <ul className="mt-3 space-y-2 text-[0.9rem] leading-relaxed text-steel">
-              {EXCLUDED_TABLES.map((t) => (
-                <li key={t.file}>
-                  <code className="font-mono text-[0.84rem] text-ink">{t.file}</code>: {t.reason}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
+      {/* ------------------------------------------------------------ Interactive Schema Diagram & Worked Example */}
+      <SchemaDiagram ms2={ms2} />
 
       {/* ------------------------------------------------------------ 5 Cypher Queries & Linked Charts */}
       <QuerySection
@@ -596,127 +439,5 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
         </footer>
       </section>
     </div>
-  );
-}
-
-/* ------------------------------------------------------------------ Interactive Neo4j Schema SVG */
-
-function InteractiveSchemaSvg({
-  file,
-  activeLabel,
-  onSelect,
-}: {
-  file: Milestone2File;
-  activeLabel: string;
-  onSelect: (label: string) => void;
-}) {
-  const edges = file.relationships.map((r) => edgeBetween(r));
-  return (
-    <svg
-      viewBox={`0 0 ${DIAGRAM.width} ${DIAGRAM.height}`}
-      className="h-auto w-full select-none"
-      role="img"
-      aria-label="Interactive Milestone 2 Neo4j schema diagram with nine node labels and eleven relationships"
-    >
-      <defs>
-        <marker id="ms2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M0,1 L9,5 L0,9 z" fill="var(--color-steel)" />
-        </marker>
-        <marker id="ms2-arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M0,1 L9,5 L0,9 z" fill="var(--color-signal)" />
-        </marker>
-      </defs>
-
-      {/* Relationships */}
-      {edges.map((e) => {
-        const incident = e.from === activeLabel || e.to === activeLabel;
-        return (
-          <g key={`${e.from}-${e.type}-${e.to}`} opacity={incident ? 1 : 0.35}>
-            <line
-              x1={e.start.x}
-              y1={e.start.y}
-              x2={e.end.x}
-              y2={e.end.y}
-              stroke={incident ? "var(--color-signal)" : "var(--color-steel)"}
-              strokeWidth={incident ? 2 : 1.25}
-              markerEnd={incident ? "url(#ms2-arrow-active)" : "url(#ms2-arrow)"}
-            />
-            <rect
-              x={e.middle.x - e.type.length * 3.7 - 6}
-              y={e.middle.y - 10}
-              width={e.type.length * 7.4 + 12}
-              height={20}
-              fill="var(--color-tower)"
-            />
-            <text
-              x={e.middle.x}
-              y={e.middle.y + 4}
-              textAnchor="middle"
-              fontSize={12}
-              fontFamily="monospace"
-              fill={incident ? "var(--color-ink)" : "var(--color-mute)"}
-            >
-              {e.type}
-            </text>
-          </g>
-        );
-      })}
-
-      {/* 9 Node labels */}
-      {file.schema.map((node: SchemaNode) => {
-        const pos = POSITIONS[node.label];
-        if (!pos) return null;
-        const x = pos.x - DIAGRAM.nodeWidth / 2;
-        const y = pos.y - DIAGRAM.nodeHeight / 2;
-        const active = node.label === activeLabel;
-        const isFact = node.kind === "fact";
-
-        return (
-          <g
-            key={node.label}
-            role="button"
-            tabIndex={0}
-            aria-label={`Inspect ${node.label} (${fmt(node.count)} nodes)`}
-            onClick={() => onSelect(node.label)}
-            onKeyDown={(ev) => {
-              if (ev.key === "Enter" || ev.key === " ") {
-                ev.preventDefault();
-                onSelect(node.label);
-              }
-            }}
-            className="cursor-pointer"
-          >
-            <rect
-              x={x}
-              y={y}
-              width={DIAGRAM.nodeWidth}
-              height={DIAGRAM.nodeHeight}
-              fill={active ? "var(--color-panel)" : isFact ? "var(--color-panel2)" : "var(--color-paper)"}
-              stroke={active ? "var(--color-signal)" : isFact ? "var(--color-steel)" : "var(--color-line2)"}
-              strokeWidth={active ? 2.5 : isFact ? 2 : 1.25}
-            />
-            <text
-              x={pos.x}
-              y={pos.y - 4}
-              textAnchor="middle"
-              fontSize={15}
-              fontWeight={700}
-              fill="var(--color-ink)"
-            >
-              {node.label}
-            </text>
-            <text
-              x={pos.x}
-              y={pos.y + 16}
-              textAnchor="middle"
-              fontSize={12}
-              fill={active ? "var(--color-steel)" : "var(--color-mute)"}
-            >
-              {fmt(node.count)} nodes
-            </text>
-          </g>
-        );
-      })}
-    </svg>
   );
 }
