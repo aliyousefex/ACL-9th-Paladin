@@ -135,8 +135,6 @@ def build() -> dict:
     def text(value) -> str:
         return "" if pd.isna(value) else str(value)
 
-    used_constructors = set(table["constructorId"].unique())
-    used_circuits = set(table["circuitId"].unique())
     return {
         "contract": CONTRACT,
         "source": {"files": [f"milestone_2/{name}.csv" for name in FILES], "sha256": fingerprint(), "yearFirst": int(table["year"].min()), "yearLast": int(table["year"].max())},
@@ -162,8 +160,8 @@ def build() -> dict:
             [int(r.driverId), text(r.code), text(r.forename), text(r.surname), text(r.nationality), int(r.first), int(r.last), int(r.starts), int(r.wins), int(r.podiums), float(r.points)]
             for r in career.sort_values("driverId").itertuples()
         ],
-        "constructors": [[int(r.constructorId), text(r.name), text(r.nationality)] for r in constructors.itertuples() if int(r.constructorId) in used_constructors],
-        "circuits": [[int(r.circuitId), text(r.name), text(r.country)] for r in circuits.itertuples() if int(r.circuitId) in used_circuits],
+        "constructors": [[int(r.constructorId), text(r.name), text(r.nationality)] for r in constructors.sort_values("constructorId").itertuples()],
+        "circuits": [[int(r.circuitId), text(r.name), text(r.country)] for r in circuits.sort_values("circuitId").itertuples()],
         "stints": [[int(r.driverId), int(r.constructorId), int(r.year), int(r.races), int(r.podiums), int(r.wins), float(r.points)] for r in stints.itertuples()],
         "teammates": [
             [int(r.driverId_a), int(r.driverId_b), int(r.constructorId), int(r.shared), int(r.a_ahead), int(r.b_ahead), int(r.first), int(r.last)]
@@ -181,7 +179,7 @@ def build() -> dict:
 QUESTIONS = {
     1: ("The 2021 standings", "Each driver's total Grand Prix points and number of wins in 2021, the most points first.",
         "Race-result points only: the graph does not load sprint results, so a total can sit below the official one."),
-    2: ("Which constructors finished races most often", "For every constructor with at least 100 race entries from 2014 to 2021: how many of those entries were classified finishes (status Finished, or a lap or more down), and what share is that?",
+    2: ("Which constructors classified most often, 2014 to 2021", "For every constructor with at least 100 race entries from 2014 to 2021: how many of those entries were classified finishes (status Finished, or a lap or more down), and what share is that?",
         "Reliability is classified entries divided by entries, a value from 0 to 1."),
     3: ("Hamilton and Bottas in the same car", "In the races the two drove for the same constructor: how many they shared, and how many times each finished ahead.",
         "Ahead means a lower positionOrder in the same race, for the same constructor."),
@@ -260,6 +258,37 @@ def build_milestone2() -> dict:
             "number": number, "title": title, "question": question, "note": note,
             "cypher": queries[number], "columns": oracle.COLUMNS[f"Q{number}"], "rows": answers[f"Q{number}"], **extras[number],
         })
+
+    # Real Result fact row for the schema worked example (Carlos Sainz, 2021 Monaco Grand Prix, Ferrari, P2)
+    ex_row = r[r.resultId == 25047].iloc[0]
+    ex_race = raw["races"][raw["races"].raceId.astype(int) == int(ex_row.raceId)].iloc[0]
+    worked_example = {
+        "result": {
+            "resultId": int(ex_row.resultId),
+            "grid": int(ex_row.grid),
+            "positionOrder": int(ex_row.positionOrder),
+            "points": float(ex_row.points),
+        },
+        "race": {
+            "raceId": int(ex_row.raceId),
+            "name": str(ex_race["name"]),
+            "year": int(ex_race["year"]),
+            "date": str(ex_race["date"]),
+        },
+        "driver": {
+            "driverId": int(ex_row.driverId),
+            "name": person[int(ex_row.driverId)],
+        },
+        "constructor": {
+            "constructorId": int(ex_row.constructorId),
+            "name": team[int(ex_row.constructorId)],
+        },
+        "status": {
+            "statusId": int(ex_row.statusId),
+            "status": str(ex_row.status),
+        },
+    }
+
     return {
         "contract": MS2_CONTRACT,
         "source": {"files": [f"milestone_2/{name}.csv" for name in oracle.FILES] + ["milestone_2/queries.txt"], "sha256": fingerprint_milestone2(oracle)},
@@ -267,6 +296,7 @@ def build_milestone2() -> dict:
         "schema": schema,
         "relationships": relationships,
         "questions": questions,
+        "workedExample": worked_example,
     }
 
 

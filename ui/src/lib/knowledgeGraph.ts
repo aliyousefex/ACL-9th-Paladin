@@ -38,6 +38,14 @@ export interface QuestionBlock {
   moves?: { driver: string; from: string; to: string }[];
 }
 
+export interface WorkedResultExample {
+  result: { resultId: number; grid: number; positionOrder: number; points: number };
+  race: { raceId: number; name: string; year: number; date: string };
+  driver: { driverId: number; name: string };
+  constructor: { constructorId: number; name: string };
+  status: { statusId: number; status: string };
+}
+
 export interface Milestone2File {
   contract: string;
   source: { files: string[]; sha256: string };
@@ -45,6 +53,7 @@ export interface Milestone2File {
   schema: SchemaNode[];
   relationships: SchemaRelationship[];
   questions: QuestionBlock[];
+  workedExample?: WorkedResultExample;
 }
 
 export interface StandingRow { Driver: string; Points: number; Wins: number }
