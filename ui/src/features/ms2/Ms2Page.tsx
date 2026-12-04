@@ -6,28 +6,19 @@ import {
   DIAGRAM,
   POSITIONS,
   edgeBetween,
-  highlightCypher,
-  nameOfColumn,
   propertiesByType,
-  share,
-  type ChangedRow,
-  type HeadToHeadRow,
   type Milestone2File,
-  type MonacoRow,
-  type QuestionBlock,
-  type ReliabilityRow,
   type SchemaNode,
-  type StandingRow,
 } from "../../lib/knowledgeGraph";
 import { href } from "../../lib/router";
 import { EntityDetail } from "./EntityDetail";
 import { Ms2GraphCanvas } from "./Ms2GraphCanvas";
+import { QuerySection } from "./QuerySection";
 import { SeasonScrubber } from "./SeasonScrubber";
 import { availableSeasons, constructorChanges, createMs2Data, searchMs2Entities, type EntityKind } from "./data";
 import { buildEgoScene, buildQueryScene, buildSeasonScene, filterScene, type EdgeKind, type Scene } from "./scenes";
 
 const fmt = (n: number): string => n.toLocaleString("en-GB");
-const fmtPts = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
 const ENTITY_KINDS: readonly { id: EntityKind; label: string }[] = [
   { id: "Driver", label: "Drivers" },
@@ -97,8 +88,6 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
     path: true,
   });
   const [activeSchemaLabel, setActiveSchemaLabel] = useState<string>("Result");
-  const [activeQueryNum, setActiveQueryNum] = useState<1 | 2 | 3 | 4 | 5>(1);
-  const [copiedQuery, setCopiedQuery] = useState<number | null>(null);
 
   const baseScene: Scene = useMemo(() => {
     if (target.mode === "season") return buildSeasonScene(data, target.year, target.prevYear);
@@ -133,7 +122,6 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
   const entityLabels = ms2.schema.filter((s) => s.kind === "entity").length;
   const factLabels = ms2.schema.filter((s) => s.kind === "fact").length;
   const activeSchemaNode = ms2.schema.find((s) => s.label === activeSchemaLabel) ?? ms2.schema[0];
-  const activeQuestion = ms2.questions.find((q) => q.number === activeQueryNum) ?? ms2.questions[0];
 
   const focusEntity = (kind: EntityKind, rawId: number, label: string) => {
     setTarget({ mode: "ego", kind, rawId, label });
@@ -144,16 +132,6 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
 
   const jumpTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const copyCypher = async (q: QuestionBlock) => {
-    try {
-      await navigator.clipboard.writeText(q.cypher);
-      setCopiedQuery(q.number);
-      window.setTimeout(() => setCopiedQuery((prev) => (prev === q.number ? null : prev)), 1800);
-    } catch {
-      setCopiedQuery(null);
-    }
   };
 
   return (
@@ -555,89 +533,14 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
         </div>
       </section>
 
-      {/* ------------------------------------------------------------ 5 Verification Cypher Queries */}
-      <section id="ms2-queries" className="scroll-mt-24 border-b border-line py-10">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="display text-[clamp(1.6rem,3vw,2.3rem)] text-ink">Verification Cypher queries</h2>
-            <p className="mt-1.5 max-w-[74ch] text-[0.96rem] text-steel">
-              All five Milestone 2 queries verbatim from <code className="font-mono text-[0.86rem] text-ink">milestone_2/queries.txt</code>, paired with their exact verified
-              results from the 9 source CSVs.
-            </p>
-          </div>
-        </div>
-
-        {/* Query selector tabs */}
-        <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Milestone 2 verification queries">
-          {ms2.questions.map((q) => {
-            const active = q.number === activeQuestion.number;
-            return (
-              <button
-                key={q.number}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveQueryNum(q.number as 1 | 2 | 3 | 4 | 5)}
-                className={`min-h-11 border px-3.5 text-left text-[0.88rem] font-semibold transition-colors ${
-                  active ? "border-signal bg-signal text-white" : "border-control bg-tower text-steel hover:border-ink hover:text-ink"
-                }`}
-              >
-                Q{q.number}: {q.title}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-4 border border-line bg-tower p-5">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
-            <div className="max-w-[78ch]">
-              <h3 className="font-display text-[1.45rem] font-bold text-ink">
-                Query {activeQuestion.number}: {activeQuestion.title}
-              </h3>
-              <p className="mt-1 text-[0.98rem] text-ink">{activeQuestion.question}</p>
-              <p className="mt-1.5 text-[0.88rem] text-mute">{activeQuestion.note}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => copyCypher(activeQuestion)}
-              className="min-h-11 shrink-0 border border-control bg-panel2 px-3.5 text-[0.86rem] font-semibold text-ink hover:border-ink"
-            >
-              {copiedQuery === activeQuestion.number ? "Copied Cypher" : "Copy Cypher"}
-            </button>
-          </div>
-
-          <div className="mt-5 grid gap-6 lg:grid-cols-12">
-            <div className="min-w-0 lg:col-span-5">
-              <p className="text-[0.86rem] font-semibold text-steel">Cypher query (milestone_2/queries.txt)</p>
-              <pre className="mt-2 overflow-x-auto border border-line bg-paper p-4 font-mono text-[0.82rem] leading-relaxed text-steel">
-                <code>
-                  {highlightCypher(activeQuestion.cypher).map((tok, i) => (
-                    <span
-                      key={i}
-                      className={
-                        tok.kind === "keyword"
-                          ? "font-semibold text-ink"
-                          : tok.kind === "string"
-                            ? "text-amber"
-                            : "text-steel"
-                      }
-                    >
-                      {tok.text}
-                    </span>
-                  ))}
-                </code>
-              </pre>
-            </div>
-
-            <div className="min-w-0 lg:col-span-7">
-              <p className="text-[0.86rem] font-semibold text-steel">Verified result ({activeQuestion.rows.length} {activeQuestion.rows.length === 1 ? "row" : "rows"})</p>
-              <div className="mt-2">
-                <QueryResultView question={activeQuestion} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* ------------------------------------------------------------ 5 Cypher Queries & Linked Charts */}
+      <QuerySection
+        data={data}
+        onFocusEntity={(kind, rawId, label) => {
+          focusEntity(kind, rawId, label);
+          jumpTo("ms2-explorer");
+        }}
+      />
 
       {/* ------------------------------------------------------------ Project Connection & Provenance */}
       <section id="ms2-scope" className="scroll-mt-24 pt-10">
@@ -815,193 +718,5 @@ function InteractiveSchemaSvg({
         );
       })}
     </svg>
-  );
-}
-
-/* ------------------------------------------------------------------ Query Result Renderers */
-
-function QueryResultView({ question }: { question: QuestionBlock }) {
-  const [showAllMonaco, setShowAllMonaco] = useState(false);
-
-  if (question.number === 1) {
-    const rows = question.rows as unknown as StandingRow[];
-    return (
-      <div className="relative max-h-[380px] overflow-auto border border-line bg-paper">
-        <table className="w-full min-w-[420px] border-collapse text-left text-[0.88rem]">
-          <caption className="sr-only">2021 driver championship standings from Grand Prix results</caption>
-          <thead className="sticky top-0 bg-panel">
-            <tr className="border-b border-ink text-steel">
-              <th className="px-3 py-2 font-semibold">#</th>
-              <th className="px-3 py-2 font-semibold">Driver</th>
-              <th className="px-3 py-2 text-right font-semibold">Points</th>
-              <th className="px-3 py-2 text-right font-semibold">Wins</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {rows.map((r, idx) => (
-              <tr key={r.Driver}>
-                <td className="figure px-3 py-2 text-mute">{idx + 1}</td>
-                <td className="px-3 py-2 font-semibold text-ink">{r.Driver}</td>
-                <td className="figure px-3 py-2 text-right text-ink">{fmtPts(r.Points)}</td>
-                <td className="figure px-3 py-2 text-right text-steel">{r.Wins}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
-
-  if (question.number === 2) {
-    const rows = question.rows as unknown as ReliabilityRow[];
-    return (
-      <div className="relative overflow-x-auto border border-line bg-paper">
-        <table className="w-full min-w-[460px] border-collapse text-left text-[0.88rem]">
-          <caption className="sr-only">Constructor finish reliability across 2014 to 2021</caption>
-          <thead className="bg-panel">
-            <tr className="border-b border-ink text-steel">
-              <th className="px-3 py-2 font-semibold">#</th>
-              <th className="px-3 py-2 font-semibold">Constructor</th>
-              <th className="px-3 py-2 text-right font-semibold">Entries</th>
-              <th className="px-3 py-2 text-right font-semibold">Classified</th>
-              <th className="px-3 py-2 text-right font-semibold">Reliability</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {rows.map((r, idx) => (
-              <tr key={r.Constructor}>
-                <td className="figure px-3 py-2 text-mute">{idx + 1}</td>
-                <td className="px-3 py-2 font-semibold text-ink">{r.Constructor}</td>
-                <td className="figure px-3 py-2 text-right text-steel">{r.Entries}</td>
-                <td className="figure px-3 py-2 text-right text-steel">{r.Classified}</td>
-                <td className="figure px-3 py-2 text-right font-semibold text-ink">{share(r.Reliability)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
-
-  if (question.number === 3) {
-    const rows = question.rows as unknown as HeadToHeadRow[];
-    const row = rows[0];
-    if (!row) return null;
-    const hamPct = Math.round((row.Hamilton_Ahead / row.Shared_Races) * 100);
-    const botPct = 100 - hamPct;
-    return (
-      <div className="border border-line bg-paper p-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="font-display text-[1.25rem] font-bold text-ink">{row.Constructor}</p>
-          <p className="figure text-[0.9rem] text-steel">{row.Shared_Races} shared races</p>
-        </div>
-
-        <div className="mt-4 flex h-5 w-full overflow-hidden border border-line">
-          <div style={{ width: `${hamPct}%` }} className="bg-signal" />
-          <div style={{ width: `${botPct}%` }} className="bg-steel/60" />
-        </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-4 text-[0.92rem]">
-          <div>
-            <p className="text-mute">{nameOfColumn("Hamilton_Ahead")} ahead</p>
-            <p className="figure font-display text-[1.8rem] font-bold text-ink">
-              {row.Hamilton_Ahead} <span className="text-[0.9rem] font-normal text-steel">({hamPct}%)</span>
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-mute">{nameOfColumn("Bottas_Ahead")} ahead</p>
-            <p className="figure font-display text-[1.8rem] font-bold text-ink">
-              {row.Bottas_Ahead} <span className="text-[0.9rem] font-normal text-steel">({botPct}%)</span>
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (question.number === 4) {
-    const rows = question.rows as unknown as MonacoRow[];
-    const visible = showAllMonaco ? rows : rows.slice(0, 15);
-    return (
-      <div>
-        <div className="relative max-h-[340px] overflow-auto border border-line bg-paper">
-          <table className="w-full min-w-[440px] border-collapse text-left text-[0.88rem]">
-            <caption className="sr-only">Circuit de Monaco pre-2020 leaders with at least 5 starts</caption>
-            <thead className="sticky top-0 bg-panel">
-              <tr className="border-b border-ink text-steel">
-                <th className="px-3 py-2 font-semibold">#</th>
-                <th className="px-3 py-2 font-semibold">Driver</th>
-                <th className="px-3 py-2 text-right font-semibold">Starts</th>
-                <th className="px-3 py-2 text-right font-semibold">Avg finish</th>
-                <th className="px-3 py-2 text-right font-semibold">Wins</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {visible.map((r, idx) => (
-                <tr key={r.Driver}>
-                  <td className="figure px-3 py-2 text-mute">{idx + 1}</td>
-                  <td className="px-3 py-2 font-semibold text-ink">{r.Driver}</td>
-                  <td className="figure px-3 py-2 text-right text-steel">{r.Starts}</td>
-                  <td className="figure px-3 py-2 text-right font-semibold text-ink">{r.Avg_Finish.toFixed(2)}</td>
-                  <td className="figure px-3 py-2 text-right text-steel">{r.Wins}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setShowAllMonaco((v) => !v)}
-            className="min-h-11 border border-control bg-panel2 px-3.5 text-[0.84rem] font-semibold text-ink hover:border-ink"
-          >
-            {showAllMonaco ? "Show top 15" : `Show all ${rows.length} drivers`}
-          </button>
-          {question.sharedDrives && question.sharedDrives.length > 0 && (
-            <p className="text-[0.82rem] text-mute">
-              Shared-drive check: {question.sharedDrives.length} historical cases (1955 to 1957) where one driver held two Result nodes in a single Monaco GP.
-            </p>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // Question 5: 2020 -> 2021 constructor changes
-  const rows = question.rows as unknown as ChangedRow[];
-  const summary = rows[0];
-  const moves = question.moves ?? [];
-  return (
-    <div className="space-y-4">
-      {summary && (
-        <div className="border border-line bg-paper px-4 py-3">
-          <p className="text-[0.85rem] text-mute">Drivers who changed primary constructor (2020 to 2021)</p>
-          <p className="figure mt-1 font-display text-[2rem] font-bold leading-none text-ink">{summary.Drivers_Changed}</p>
-        </div>
-      )}
-      {moves.length > 0 && (
-        <div className="relative overflow-x-auto border border-line bg-paper">
-          <table className="w-full min-w-[440px] border-collapse text-left text-[0.88rem]">
-            <caption className="sr-only">Drivers who changed primary constructor between 2020 and 2021</caption>
-            <thead className="bg-panel">
-              <tr className="border-b border-ink text-steel">
-                <th className="px-3 py-2 font-semibold">Driver</th>
-                <th className="px-3 py-2 font-semibold">2020 primary constructor</th>
-                <th className="px-3 py-2 font-semibold">2021 primary constructor</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {moves.map((m) => (
-                <tr key={m.driver}>
-                  <td className="px-3 py-2 font-semibold text-ink">{m.driver}</td>
-                  <td className="px-3 py-2 text-steel">{m.from}</td>
-                  <td className="px-3 py-2 font-semibold text-ink">{m.to}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
   );
 }
