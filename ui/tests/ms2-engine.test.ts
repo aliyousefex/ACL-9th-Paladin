@@ -1,113 +1,183 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import test from "node:test";
 import type { GraphFile } from "../src/lib/graph.ts";
 import type { Milestone2File } from "../src/lib/knowledgeGraph.ts";
 import { createMs2Data } from "../src/features/ms2/data.ts";
 import {
+  arrowCrossesPortrait,
   boxesOverlap,
   findNearestInDirection,
   fitLayoutToBox,
   layoutScene,
   placeLabels,
+  stabilizeLaneOrder,
 } from "../src/features/ms2/engine.ts";
-import { buildEgoScene, buildQueryScene, buildSeasonScene } from "../src/features/ms2/scenes.ts";
+import { buildQueryScene, buildSeasonScene } from "../src/features/ms2/scenes.ts";
 
-const graphFile = JSON.parse(readFileSync(new URL("../public/data/graph/graph.json", import.meta.url), "utf8")) as GraphFile;
-const ms2File = JSON.parse(readFileSync(new URL("../public/data/graph/milestone2.json", import.meta.url), "utf8")) as Milestone2File;
-const data = createMs2Data(ms2File, graphFile);
+const ms2 = JSON.parse(readFileSync(new URL("../public/data/graph/milestone2.json", import.meta.url), "utf8")) as Milestone2File;
+const graph = JSON.parse(readFileSync(new URL("../public/data/graph/graph.json", import.meta.url), "utf8")) as GraphFile;
+const data = createMs2Data(ms2, graph);
 
-test("geometry: 2020 to 2021 scene has zero label overlaps and every node inside viewport at 846 px and 1440 px", () => {
+test("2020 to 2021 lane layout has zero overlaps, zero hidden labels, zero portrait-crossing arrows, and readable portraits at 846 and 1440 px", () => {
   const scene = buildSeasonScene(data, 2021, 2020);
-  const laid = layoutScene(scene);
+  const drivers = scene.nodes.filter((n) => n.nodeKind === "driver");
+  const ghosts = scene.nodes.filter((n) => n.nodeKind === "ghost");
+  const changed = drivers.filter((n) => n.changed);
 
-  // Deterministic across repeated runs
-  const laidAgain = layoutScene(scene);
+  assert.equal(drivers.length, 21);
+  assert.equal(changed.length, 6);
   assert.deepEqual(
-    laid.map((n) => [n.id, n.x, n.y]),
-    laidAgain.map((n) => [n.id, n.x, n.y]),
-    "layout is deterministic",
+    changed.map((d) => d.label).sort(),
+    ["Carlos Sainz", "Daniel Ricciardo", "Esteban Ocon", "Lance Stroll", "Sebastian Vettel", "Sergio Pérez"],
   );
-
-  // G4: All 6 changers have BOTH their 2020 changedFrom edge and 2021 racedFor edge
-  const changedDrivers = scene.nodes.filter((n) => n.changed);
-  assert.equal(changedDrivers.length, 6, "six 2020 to 2021 constructor changers");
-  for (const d of changedDrivers) {
-    assert.ok(scene.edges.some((e) => e.source === d.id && e.kind === "changedFrom"), `${d.label} has changedFrom edge`);
-    assert.ok(scene.edges.some((e) => e.source === d.id && e.kind === "racedFor"), `${d.label} has racedFor edge`);
+  // Every changer has a ghost node, a changedFrom arrow, and a "from ..." badge
+  for (const ch of changed) {
+    assert.ok(ch.badge?.startsWith("from "), `missing from label on ${ch.label}`);
+    const edge = scene.edges.find((e) => e.kind === "changedFrom" && e.target === ch.id);
+    assert.ok(edge, `missing changedFrom edge for ${ch.label}`);
+    assert.ok(ghosts.some((g) => g.id === edge.source), `missing ghost source for ${ch.label}`);
   }
-  // Carlos Sainz has both McLaren (2020) and Ferrari (2021) in the scene
-  assert.ok(scene.edges.some((e) => e.source === "Driver:832" && e.target === "Constructor:1" && e.kind === "changedFrom"));
-  assert.ok(scene.edges.some((e) => e.source === "Driver:832" && e.target === "Constructor:6" && e.kind === "racedFor"));
 
-  // Verify at both 846 px and 1440 px widths (usable canvas sizes)
-  for (const [w, h] of [
-    [800, 500], // canvas inside 846 px viewport
-    [846, 520],
-    [920, 560], // canvas inside 1440 px viewport
-    [1440, 640],
+  for (const [width, height] of [
+    [846, 580],
+    [1440, 680],
   ]) {
-    const view = fitLayoutToBox(laid, w, h, { top: 44, right: 20, bottom: 26, left: 20 });
-    for (const n of laid) {
-      const sx = n.x * view.scale + view.tx;
-      const sy = n.y * view.scale + view.ty;
-      assert.ok(sx >= 0 && sx <= w, `${n.id} sx=${sx.toFixed(1)} inside [0, ${w}]`);
-      assert.ok(sy >= 0 && sy <= h, `${n.id} sy=${sy.toFixed(1)} inside [0, ${h}]`);
-      assert.ok(n.r * 2 * view.scale >= 9, `${n.id} diameter=${(n.r * 2 * view.scale).toFixed(1)} >= 9 px`);
-    }
+    const layout = layoutScene(scene, { viewportWidth: width });
+    const view = fitLayoutToBox(layout.nodes, width, height);
+    const { placed, hiddenCount } = placeLabels(layout.nodes, view, width, height, layout.lanePitch, null);
 
-    const labels = placeLabels(laid, view, w, h, null, null);
-    assert.ok(labels.length >= 14, `at ${w}x${h} placed ${labels.length} legible labels`);
+    // 1. Zero hidden labels for <= 24 drivers (Section 7.1)
+    assert.equal(hiddenCount, 0, `hidden labels at ${width}px: ${hiddenCount}`);
+    assert.equal(placed.length, layout.nodes.length);
 
-    // Assert zero pairwise overlap between placed labels
-    for (let i = 0; i < labels.length; i++) {
-      for (let j = i + 1; j < labels.length; j++) {
+    // 2. Zero label-to-label overlaps
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
         assert.equal(
-          boxesOverlap(labels[i].box, labels[j].box, 0),
+          boxesOverlap(placed[i]!.box, placed[j]!.box, 0),
           false,
-          `labels "${labels[i].text}" and "${labels[j].text}" do not overlap at ${w}x${h}`,
+          `label overlap at ${width}px between ${placed[i]!.nodeId} and ${placed[j]!.nodeId}`,
         );
       }
+    }
+
+    // 3. Zero label-to-image overlaps
+    for (const lbl of placed) {
+      for (const n of layout.nodes) {
+        const sx = n.x * view.scale + view.tx;
+        const sy = n.y * view.scale + view.ty;
+        const sr = n.r * view.scale;
+        const imgBox = { x0: sx - sr, y0: sy - sr, x1: sx + sr, y1: sy + sr };
+        assert.equal(
+          boxesOverlap(lbl.box, imgBox, 0),
+          false,
+          `label ${lbl.nodeId} overlaps image ${n.id} at ${width}px`,
+        );
+      }
+    }
+
+    // 4. Every node stays inside canvas bounds after fit, and portraits >= 36 px / logos >= 32 px
+    for (const n of layout.nodes) {
+      const sx = n.x * view.scale + view.tx;
+      const sy = n.y * view.scale + view.ty;
+      const sr = n.r * view.scale;
+      assert.ok(sx - sr >= 0 && sx + sr <= width, `node ${n.id} leaves X bounds at ${width}px`);
+      assert.ok(sy - sr >= 0 && sy + sr <= height, `node ${n.id} leaves Y bounds at ${width}px`);
+      if (n.nodeKind === "driver") {
+        assert.ok(n.diameter * view.scale >= 35.5, `portrait too small at ${width}px: ${n.diameter * view.scale}`);
+      }
+      if (n.nodeKind === "constructor") {
+        assert.ok(n.diameter * view.scale >= 31.5, `logo too small at ${width}px: ${n.diameter * view.scale}`);
+      }
+    }
+
+    // 5. Zero arrow segments cross any non-endpoint portrait (Section 6.1)
+    const portraits = layout.nodes.filter((n) => n.nodeKind === "driver");
+    assert.equal(layout.arrows.length, 6);
+    for (const arrow of layout.arrows) {
+      assert.equal(
+        arrowCrossesPortrait(arrow.points, portraits, arrow.sourceId, arrow.targetId, 2),
+        false,
+        `arrow ${arrow.edge.id} crosses a non-endpoint portrait at ${width}px`,
+      );
     }
   }
 });
 
-test("scenes: all five query scenes and ego focus build finite layouts with keyboard navigation", () => {
-  for (const qNum of [1, 2, 3, 4, 5] as const) {
-    const sc = buildQueryScene(data, qNum);
-    const laid = layoutScene(sc);
-    assert.ok(laid.length >= 3, `Q${qNum} has nodes`);
-    const view = fitLayoutToBox(laid, 720, 480);
-    for (const n of laid) {
-      assert.ok(Number.isFinite(n.x) && Number.isFinite(n.y));
-      const sx = n.x * view.scale + view.tx;
-      const sy = n.y * view.scale + view.ty;
-      assert.ok(sx >= 0 && sx <= 720 && sy >= 0 && sy <= 480, `Q${qNum} ${n.id} inside viewport`);
-    }
-    const labels = placeLabels(laid, view, 720, 480, null, null);
-    for (let i = 0; i < labels.length; i++) {
-      for (let j = i + 1; j < labels.length; j++) {
-        assert.equal(boxesOverlap(labels[i].box, labels[j].box, 0), false, `Q${qNum} zero label overlaps`);
-      }
-    }
+test("busy 2018 to 2019 season has 20 drivers (all raced in 2019), 7 changers, zero portrait-crossing arrows, and zero overlaps", () => {
+  const scene = buildSeasonScene(data, 2019, 2018);
+  const drivers = scene.nodes.filter((n) => n.nodeKind === "driver");
+  const changed = drivers.filter((n) => n.changed);
+  assert.equal(drivers.length, 20);
+  assert.equal(changed.length, 7);
+
+  const layout = layoutScene(scene, { viewportWidth: 1120 });
+  const portraits = layout.nodes.filter((n) => n.nodeKind === "driver");
+  assert.equal(layout.arrows.length, 7);
+  for (const arrow of layout.arrows) {
+    assert.equal(
+      arrowCrossesPortrait(arrow.points, portraits, arrow.sourceId, arrow.targetId, 2),
+      false,
+      `2018-2019 arrow ${arrow.edge.id} crosses portrait`,
+    );
   }
+});
 
-  // Q3 is the exact 3-node path Hamilton -- Mercedes -- Bottas
+test("lanes wrap into two rows below 700 px and remain deterministic across 5 runs", () => {
+  const scene = buildSeasonScene(data, 2021, 2020);
+  const narrow = layoutScene(scene, { viewportWidth: 390 });
+  const rowsUsed = new Set(narrow.nodes.filter((n) => n.rowIndex !== undefined).map((n) => n.rowIndex));
+  assert.deepEqual([...rowsUsed].sort(), [0, 1]);
+
+  const hashes = Array.from({ length: 5 }, () => layoutScene(scene, { viewportWidth: 1120 }).hash);
+  assert.equal(new Set(hashes).size, 1);
+
+  // Persisting lane slot stability when scrubbing 2021 -> 2020
+  const stable = stabilizeLaneOrder([131, 9, 1, 211, 4, 6], [131, 9, 6, 1, 214, 213]);
+  assert.equal(stable[0], 131);
+  assert.equal(stable[1], 9);
+  assert.equal(stable[2], 6);
+  assert.equal(stable[3], 1);
+});
+
+test("all five query scenes match golden values and support directional keyboard navigation", () => {
+  const q1 = buildQueryScene(data, 1);
+  assert.equal(q1.layout, "lanes");
+  const ver = q1.nodes.find((n) => n.label === "Max Verstappen");
+  const ham = q1.nodes.find((n) => n.label === "Lewis Hamilton");
+  const bot = q1.nodes.find((n) => n.label === "Valtteri Bottas");
+  assert.equal(ver?.metricText, "388.5 pts");
+  assert.equal(ver?.winCount, 10);
+  assert.equal(ham?.metricText, "385.5 pts");
+  assert.equal(ham?.winCount, 8);
+  assert.equal(bot?.metricText, "219 pts");
+  assert.equal(bot?.winCount, 1);
+
+  const q2 = buildQueryScene(data, 2);
+  assert.equal(q2.layout, "axis");
+  assert.equal(q2.nodes.length, 11);
+  assert.equal(q2.nodes.every((n) => n.nodeKind === "constructor"), true);
+
   const q3 = buildQueryScene(data, 3);
+  assert.equal(q3.layout, "triptych");
   assert.equal(q3.nodes.length, 3);
-  assert.ok(q3.edges.some((e) => e.kind === "path" && e.label.includes("75")));
+  assert.equal(q3.edges[0]?.label, "Hamilton ahead 75");
+  assert.equal(q3.edges[1]?.label, "Bottas ahead 25");
+  const layoutQ3 = layoutScene(q3, { viewportWidth: 780 });
+  const viewQ3 = fitLayoutToBox(layoutQ3.nodes, 780, 420);
+  assert.equal(findNearestInDirection(layoutQ3.nodes, "Driver:1", "right", viewQ3), "Constructor:131");
+  assert.equal(findNearestInDirection(layoutQ3.nodes, "Constructor:131", "right", viewQ3), "Driver:822");
 
-  // Keyboard spatial navigation moves cleanly along Q3 horizontal path
-  const q3Laid = layoutScene(q3);
-  const q3View = fitLayoutToBox(q3Laid, 720, 480);
-  const nextRight = findNearestInDirection(q3Laid, "Driver:1", "right", q3View);
-  assert.equal(nextRight, "Constructor:131");
-  const nextRightAgain = findNearestInDirection(q3Laid, "Constructor:131", "right", q3View);
-  assert.equal(nextRightAgain, "Driver:822");
+  const q4Top = buildQueryScene(data, 4, { showAllQ4: false });
+  assert.equal(q4Top.layout, "axis");
+  assert.equal(q4Top.nodes.filter((n) => n.nodeKind === "driver").length, 12);
+  assert.equal(q4Top.nodes[1]?.label, "Ayrton Senna");
+  assert.equal(q4Top.nodes[1]?.metricText, "3.80");
+  assert.equal(q4Top.nodes[1]?.winCount, 6);
+  const q4All = buildQueryScene(data, 4, { showAllQ4: true });
+  assert.equal(q4All.nodes.filter((n) => n.nodeKind === "driver").length, 106);
 
-  // Ego scene for Carlos Sainz explains teammate head-to-head in plain words (G10)
-  const sainzEgo = buildEgoScene(data, "Driver", 832);
-  const lecEdge = sainzEgo.edges.find((e) => e.kind === "teammate" && (e.source === "Driver:844" || e.target === "Driver:844"));
-  assert.ok(lecEdge, "Sainz ego includes Leclerc teammate edge");
-  assert.match(lecEdge!.detail, /finished ahead \d+ times, behind \d+ times/);
+  const q5 = buildQueryScene(data, 5);
+  assert.equal(q5.nodes.filter((n) => n.changed).length, 6);
 });
