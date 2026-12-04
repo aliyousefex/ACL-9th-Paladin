@@ -1,0 +1,226 @@
+/* Self-hosted monospace font (JetBrains Mono, SIL OFL 1.1) scoped for Milestone 2 code and identifiers */
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-500.woff2") format("woff2");
+}
+
+/* Page-scoped semantic channels, type scale, and surfaces for #/ms2 only */
+.ms2-page {
+  --ms2-driver: #dce2ea;
+  --ms2-constructor: #e8b931;
+  --ms2-circuit: #58a6ff;
+  --ms2-changed: #e10600;
+  --ms2-teammate: #6ee7b7;
+  --ms2-podium: #60a5fa;
+  --ms2-dim: #8f98a6;
+  --ms2-entity-fill: #171d29;
+  --ms2-entity-fill-active: #202838;
+  --ms2-entity-stroke: #7b879a;
+
+  /* Six-step type scale */
+  --ms2-t-display: clamp(2.1rem, 4.2vw, 3.25rem);
+  --ms2-t-h2: clamp(1.5rem, 2.5vw, 2.05rem);
+  --ms2-t-h3: 1.25rem;
+  --ms2-t-body: 1rem;
+  --ms2-t-meta: 0.875rem;
+  --ms2-t-code: 0.84rem;
+}
+
+.ms2-h1 {
+  font-family: var(--font-display);
+  font-size: var(--ms2-t-display);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.015em;
+  color: var(--color-ink);
+}
+
+.ms2-h2 {
+  font-family: var(--font-display);
+  font-size: var(--ms2-t-h2);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+
+.ms2-h3 {
+  font-family: var(--font-display);
+  font-size: var(--ms2-t-h3);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--color-ink);
+}
+
+.ms2-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.ms2-section {
+  border-top: 1px solid var(--color-line);
+  padding-top: 3rem;
+  padding-bottom: 3rem;
+}
+
+/* Distinct interactive button styles (never used for informational text) */
+.ms2-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-signal);
+  background: var(--color-signal);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+
+.ms2-btn-primary:hover {
+  background: #bf0500;
+  border-color: #bf0500;
+}
+
+.ms2-btn-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-control);
+  background: var(--color-panel);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+
+.ms2-btn-control:hover {
+  border-color: var(--color-ink);
+  background: var(--color-panel2);
+}
+
+.ms2-btn-control[aria-pressed="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-panel2);
+  box-shadow: inset 0 -2px 0 var(--color-signal);
+}
+
+/* Unified crisp focus ring for every control inside #/ms2 */
+.ms2-page :focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* Cypher monospace code blocks and token palette (all >= 4.5:1 on paper surface) */
+.ms2-code-block {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--ms2-t-code);
+  line-height: 1.6;
+  white-space: pre;
+  color: var(--color-steel);
+  tab-size: 2;
+}
+
+.ms2-tok-keyword {
+  color: #ff7a70;
+  font-weight: 500;
+}
+
+.ms2-tok-label {
+  color: #f2c53d;
+}
+
+.ms2-tok-rel {
+  color: #6ee7b7;
+}
+
+.ms2-tok-property {
+  color: #7cc4ff;
+}
+
+.ms2-tok-string {
+  color: #f7b97e;
+}
+
+.ms2-tok-number {
+  color: #d8b4fe;
+}
+
+.ms2-tok-parameter {
+  color: #fca5a5;
+}
+
+.ms2-tok-comment {
+  color: var(--color-mute);
+  font-style: italic;
+}
+
+.ms2-tok-plain {
+  color: var(--color-steel);
+}
+
+/* Season scrubber range control (min 40px vertical touch target) */
+.ms2-scrubber-range {
+  height: 2.5rem;
+  accent-color: var(--color-signal);
+}
+
+/* Schema diagram incident edge flow animation (disabled when motion is reduced) */
+@keyframes ms2-dash-flow {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.ms2-schema-flow {
+  animation: ms2-dash-flow 900ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms2-schema-flow {
+    animation: none;
+    display: none;
+  }
+  .ms2-btn-primary,
+  .ms2-btn-control {
+    transition: none;
+  }
+}
+
+/* P5: Keep the site top nav opaque on #/ms2 so scrolling text never shows through behind it */
+html[data-page="ms2"] .site-bar__inner::before {
+  background: var(--color-paper);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* P4: Move the floating BackToTop button into the left rail gutter on wide screens so it never covers tables or the footer */
+html[data-page="ms2"] .to-top {
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: calc(var(--bottom-nav-h) + 0.5rem);
+}
+
+@media (min-width: 768px) {
+  html[data-page="ms2"] .to-top {
+    bottom: 1.25rem;
+  }
+}
+
+@media (min-width: 1100px) {
+  html[data-page="ms2"] .to-top {
+    left: 1.5rem;
+    right: auto;
+    bottom: 1.5rem;
+  }
+}
