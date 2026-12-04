@@ -22,7 +22,8 @@ import {
 import { href } from "../../lib/router";
 import { EntityDetail } from "./EntityDetail";
 import { Ms2GraphCanvas } from "./Ms2GraphCanvas";
-import { createMs2Data, searchMs2Entities, type EntityKind } from "./data";
+import { SeasonScrubber } from "./SeasonScrubber";
+import { availableSeasons, constructorChanges, createMs2Data, searchMs2Entities, type EntityKind } from "./data";
 import { buildEgoScene, buildQueryScene, buildSeasonScene, filterScene, type EdgeKind, type Scene } from "./scenes";
 
 const fmt = (n: number): string => n.toLocaleString("en-GB");
@@ -116,6 +117,18 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
   }, [filteredScene.nodes, selectedId]);
 
   const searchHits = useMemo(() => searchMs2Entities(data, searchText, 10), [data, searchText]);
+  const allSeasons = useMemo(() => availableSeasons(data), [data]);
+  const activeScrubYear = target.mode === "season" ? target.year : 2021;
+  const activeScrubChanges = useMemo(
+    () => (activeScrubYear > allSeasons[0] ? constructorChanges(data, activeScrubYear - 1, activeScrubYear).length : 0),
+    [data, activeScrubYear, allSeasons],
+  );
+
+  const selectSeason = (nextYear: number) => {
+    const prev = nextYear > allSeasons[0] ? nextYear - 1 : undefined;
+    setTarget({ mode: "season", year: nextYear, prevYear: prev });
+    setSelectedId(null);
+  };
 
   const entityLabels = ms2.schema.filter((s) => s.kind === "entity").length;
   const factLabels = ms2.schema.filter((s) => s.kind === "fact").length;
@@ -216,6 +229,20 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
           <p className="figure text-[0.88rem] text-mute">
             Showing <span className="text-ink">{filteredScene.nodes.length}</span> nodes · <span className="text-ink">{filteredScene.edges.length}</span> edges
           </p>
+        </div>
+
+        <div aria-live="polite" className="sr-only">
+          {filteredScene.title}. {filteredScene.subtitle}
+        </div>
+
+        {/* Interactive season transition scrubber (Section 5.4) */}
+        <div className="mt-4">
+          <SeasonScrubber
+            seasons={allSeasons}
+            year={activeScrubYear}
+            changeCount={activeScrubChanges}
+            onChangeYear={selectSeason}
+          />
         </div>
 
         {/* Scene buttons & Search bar */}
