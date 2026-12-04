@@ -1,14 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  constructorAccentColor,
+  constructorLogoAsset,
+  constructorShortCode,
+  driverInitials,
+  driverPortraitAsset,
+} from "./assets.ts";
+import {
+  evalBezier,
+  evalBezierTangent,
   findNearestInDirection,
   fitLayoutToBox,
   layoutScene,
   placeLabels,
+  type LayoutResult,
   type PositionedNode,
+  type RoutedArrow,
   type ViewTransform,
 } from "./engine.ts";
-import type { EntityKind } from "./data.ts";
-import type { EdgeKind, NodeSpec, Scene } from "./scenes.ts";
+import type { NodeSpec, Scene } from "./scenes.ts";
+import { SpriteManager, spriteLod, type SpriteSpec } from "./sprites.ts";
 
 export interface Ms2GraphCanvasProps {
   scene: Scene;
@@ -17,72 +28,175 @@ export interface Ms2GraphCanvasProps {
   onSelect: (node: NodeSpec | null) => void;
   onHoverNode?: (id: string | null) => void;
   onFocusNode: (node: NodeSpec) => void;
+  /** Optional shared lane order ref across season scrubs to keep persisting teams locked in slot. */
+  prevLaneOrder?: readonly number[];
+  onLaneOrderChange?: (order: number[]) => void;
   minHeight?: number;
   className?: string;
 }
 
 const CANVAS_BG = "#0b0c10";
-const GRID_DOT = "rgba(168, 177, 189, 0.08)";
-const COLOR_DRIVER = "#dce2ea";
-const COLOR_CONSTRUCTOR = "#e8b931";
-const COLOR_CIRCUIT = "#58a6ff";
-const COLOR_CHANGED = "#e10600";
-const COLOR_TEAMMATE = "#6ee7b7";
-const COLOR_PODIUM = "#60a5fa";
-const COLOR_PATH = "#f0f1ef";
-const COLOR_RACED = "rgba(197, 202, 209, 0.36)";
-const COLOR_RACED_HI = "rgba(240, 241, 239, 0.92)";
-const INK_LIGHT = "#f0f1ef";
-const INK_SUB = "#bfc5ce";
+const AXIS_RULE = "#343c4a";
+const LINK_RACED = "rgba(182, 190, 204, 0.28)";
+const LINK_RACED_HI = "rgba(242, 242, 240, 0.88)";
+const LINK_CHANGED = "#e10600";
+const LINK_CHANGED_HI = "#ff5a4d";
+const LINK_BRACKET = "#7dd3b0";
+const LINK_PATH = "#f2f2f0";
+const LINK_PODIUM = "rgba(96, 165, 250, 0.42)";
+const WIN_RING = "#e8b931";
+const INK_LIGHT = "#f2f2f0";
+const INK_STEEL = "#b9c0cc";
+const INK_GHOST = "#959ead";
+const INK_CHANGED = "#ff786e";
+const CIRCUIT_BLUE = "#58a6ff";
 
-function reliabilityColor(t: number): string {
-  const c = Math.max(0, Math.min(1, t));
-  // Blend muted slate-amber (#9e8645) -> bright gold (#f2c53d) -> crisp emerald-gold (#6ee7b7)
-  if (c < 0.5) {
-    const u = c * 2;
-    const r = Math.round(160 + (232 - 160) * u);
-    const g = Math.round(126 + (185 - 126) * u);
-    const b = Math.round(74 + (49 - 74) * u);
-    return `rgb(${r},${g},${b})`;
+const TWEEN_MS = 450;
+const GHOST_FADE_MS = 200;
+
+/** Shared sprite manager across canvas instances (hard 300-sprite LRU cap per Section 5.3). */
+const sharedSprites = new SpriteManager();
+
+function toSpriteSpec(n: PositionedNode): SpriteSpec {
+  if (n.nodeKind === "driver") {
+    return {
+      kind: "driver",
+      id: n.id,
+      driverId: n.rawId,
+      firstName: n.firstName ?? "",
+      lastName: n.lastName ?? n.label,
+      teamId: n.teamId ?? 0,
+      teamName: n.teamName ?? "",
+      year: n.year,
+      changed: n.changed,
+    };
   }
-  const u = (c - 0.5) * 2;
-  const r = Math.round(232 + (110 - 232) * u);
-  const g = Math.round(185 + (231 - 185) * u);
-  const b = Math.round(49 + (183 - 49) * u);
-  return `rgb(${r},${g},${b})`;
+  if (n.nodeKind === "circuit") {
+    return {
+      kind: "circuit",
+      id: n.id,
+      circuitId: n.rawId,
+      name: n.label,
+      country: n.country ?? n.nationality,
+    };
+  }
+  return {
+    kind: n.nodeKind === "ghost" ? "ghost" : "constructor",
+    id: n.id,
+    constructorId: n.rawId,
+    name: n.label,
+    year: n.year,
+  };
 }
 
-function drawNodeShape(ctx: CanvasRenderingContext2D, kind: EntityKind, x: number, y: number, r: number): void {
+function strokeBezier(ctx: CanvasRenderingContext2D, pts: readonly { x: number; y: number }[]): void {
   ctx.beginPath();
-  if (kind === "Driver") {
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-  } else if (kind === "Constructor") {
-    const s = r * 1.72;
-    ctx.rect(x - s / 2, y - s / 2, s, s);
-  } else {
-    const d = r * 1.24;
-    ctx.moveTo(x, y - d);
-    ctx.lineTo(x + d, y);
-    ctx.lineTo(x, y + d);
-    ctx.lineTo(x - d, y);
-    ctx.closePath();
+  ctx.moveTo(pts[0]!.x, pts[0]!.y);
+  if (pts.length === 3) {
+    ctx.quadraticCurveTo(pts[1]!.x, pts[1]!.y, pts[2]!.x, pts[2]!.y);
+  } else if (pts.length >= 4) {
+    ctx.bezierCurveTo(pts[1]!.x, pts[1]!.y, pts[2]!.x, pts[2]!.y, pts[3]!.x, pts[3]!.y);
   }
+  ctx.stroke();
 }
 
-function edgeStyle(kind: EdgeKind, incident: boolean): { color: string; dash: number[]; width: number } {
-  if (kind === "changedFrom") {
-    return { color: incident ? "#ff5a4d" : "rgba(225, 6, 0, 0.78)", dash: [8, 4, 2, 4], width: incident ? 2.4 : 1.7 };
+function drawArrowhead(
+  ctx: CanvasRenderingContext2D,
+  tip: { x: number; y: number },
+  tangent: { x: number; y: number },
+  size: number,
+  color: string,
+): void {
+  const angle = Math.atan2(tangent.y, tangent.x);
+  ctx.save();
+  ctx.translate(tip.x, tip.y);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-size, -size * 0.55);
+  ctx.lineTo(-size * 0.72, 0);
+  ctx.lineTo(-size, size * 0.55);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Small flat wins count ring beside portrait (Section 8 Q1/Q4: numeral inside 1 px ring, never rays). */
+function drawWinBadge(ctx: CanvasRenderingContext2D, sx: number, sy: number, sr: number, wins: number): void {
+  const bx = sx + sr * 0.74;
+  const by = sy - sr * 0.72;
+  const br = Math.max(8, Math.min(10.5, sr * 0.4));
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(bx, by, br, 0, Math.PI * 2);
+  ctx.fillStyle = CANVAS_BG;
+  ctx.fill();
+  ctx.strokeStyle = WIN_RING;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+
+  ctx.fillStyle = INK_LIGHT;
+  ctx.font = `700 ${wins >= 10 ? 9.5 : 10.5}px "Barlow Condensed", sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(wins), bx, by + 0.5);
+  ctx.restore();
+}
+
+/** Compact 56 px portrait or logo inside the flat hover tooltip (Section 9.1). */
+function TooltipMedia({ node }: { node: PositionedNode }) {
+  if (node.nodeKind === "driver") {
+    const asset = driverPortraitAsset(node.rawId);
+    const fail = sharedSprites.isForcedFail(node.id);
+    if (asset && !fail) {
+      return (
+        <img
+          src={asset.url}
+          alt=""
+          width={56}
+          height={56}
+          className="h-14 w-14 shrink-0 rounded-full border border-control object-cover"
+          style={{ objectPosition: `${Math.round(asset.focus[0] * 100)}% ${Math.round(asset.focus[1] * 100)}%` }}
+        />
+      );
+    }
+    const initials = driverInitials(node.firstName ?? "", node.lastName ?? node.label);
+    return (
+      <span
+        aria-hidden="true"
+        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-control bg-panel2 font-display text-[1.25rem] font-bold text-ink"
+      >
+        {initials}
+      </span>
+    );
   }
-  if (kind === "teammate") {
-    return { color: incident ? "#a7f3d0" : "rgba(110, 231, 183, 0.55)", dash: [5, 4], width: incident ? 2.1 : 1.25 };
+  if (node.nodeKind === "constructor" || node.nodeKind === "ghost") {
+    const asset = constructorLogoAsset(node.rawId, node.label);
+    const fail = sharedSprites.isForcedFail(node.id);
+    if (asset && !fail) {
+      return (
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center border border-control bg-panel2 p-2">
+          <img
+            src={asset.url}
+            alt=""
+            className="max-h-full max-w-full object-contain"
+            style={{ filter: "brightness(0) invert(1)", opacity: node.isGhost ? 0.6 : 0.96 }}
+          />
+        </span>
+      );
+    }
+    return (
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center border border-control bg-panel2 font-display text-[1.1rem] font-bold text-ink">
+        {constructorShortCode(node.rawId, node.label)}
+      </span>
+    );
   }
-  if (kind === "podiumAt") {
-    return { color: incident ? "#93c5fd" : "rgba(96, 165, 250, 0.55)", dash: [2, 3], width: incident ? 2.0 : 1.2 };
-  }
-  if (kind === "path") {
-    return { color: COLOR_PATH, dash: [], width: incident ? 3.2 : 2.6 };
-  }
-  return { color: incident ? COLOR_RACED_HI : COLOR_RACED, dash: [], width: incident ? 2.1 : 1.2 };
+  return (
+    <span className="flex h-14 w-14 shrink-0 items-center justify-center border border-control bg-panel2 font-display text-[1.05rem] font-bold text-ink">
+      {node.country?.slice(0, 3).toUpperCase() || "CIR"}
+    </span>
+  );
 }
 
 export function Ms2GraphCanvas({
@@ -92,61 +206,143 @@ export function Ms2GraphCanvas({
   onSelect,
   onHoverNode,
   onFocusNode,
-  minHeight = 480,
+  prevLaneOrder,
+  onLaneOrderChange,
+  minHeight = 520,
   className = "",
 }: Ms2GraphCanvasProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Decouple callback props from canvas effect dependencies so parent re-renders NEVER trigger re-fit (fixes GR1 & GR5)
+  const onSelectRef = useRef(onSelect);
+  const onHoverNodeRef = useRef(onHoverNode);
+  const onFocusNodeRef = useRef(onFocusNode);
+  const onLaneOrderChangeRef = useRef(onLaneOrderChange);
+  onSelectRef.current = onSelect;
+  onHoverNodeRef.current = onHoverNode;
+  onFocusNodeRef.current = onFocusNode;
+  onLaneOrderChangeRef.current = onLaneOrderChange;
+
+  const [boxSize, setBoxSize] = useState<{ w: number; h: number }>({ w: 0, h: minHeight });
+  const [viewMode, setViewMode] = useState<"canvas" | "table">("canvas");
+  const [fitScaleState, setFitScaleState] = useState<number>(1);
+  const [zoomPct, setZoomPct] = useState<number>(100);
+  const [hoverInfo, setHoverInfo] = useState<{ node: PositionedNode; x: number; y: number } | null>(null);
+  const [kbdFocusId, setKbdFocusId] = useState<string | null>(null);
+  const [showKeyMap, setShowKeyMap] = useState(false);
+
   const viewRef = useRef<ViewTransform>({ tx: 0, ty: 0, scale: 1 });
-  const sizeRef = useRef({ w: 760, h: minHeight });
   const hoveredRef = useRef<string | null>(null);
   const kbdFocusRef = useRef<string | null>(null);
-  const prevPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
-  const animRef = useRef<{ start: number; duration: number; from: Map<string, { x: number; y: number }>; raf: number }>({
+  const selectedRef = useRef<string | null>(selectedId);
+  const externalHighlightRef = useRef<string | null>(externalHighlightId);
+  selectedRef.current = selectedId;
+  externalHighlightRef.current = externalHighlightId;
+
+  const prevSnapshotRef = useRef<{
+    sceneId: string;
+    nodes: Map<string, PositionedNode>;
+  }>({ sceneId: "", nodes: new Map() });
+
+  const animRef = useRef<{
+    start: number;
+    duration: number;
+    from: Map<string, PositionedNode>;
+    exiting: PositionedNode[];
+    arrowsByTarget: Map<string, RoutedArrow>;
+    raf: number;
+  }>({
     start: 0,
     duration: 0,
     from: new Map(),
+    exiting: [],
+    arrowsByTarget: new Map(),
     raf: 0,
   });
+
   const dragRef = useRef<
     | { mode: "none" }
     | { mode: "pan"; startX: number; startY: number; origTx: number; origTy: number; moved: boolean }
-    | { mode: "node"; node: PositionedNode; startX: number; startY: number; moved: boolean }
   >({ mode: "none" });
   const redrawRef = useRef<() => void>(() => {});
 
-  const [hoveredNode, setHoveredNode] = useState<PositionedNode | null>(null);
-  const [kbdFocusId, setKbdFocusId] = useState<string | null>(null);
-  const [zoomPct, setZoomPct] = useState(100);
-  const [viewMode, setViewMode] = useState<"canvas" | "table">("canvas");
-
-  // Compute deterministic layout synchronously before paint (fixes G1)
-  const positioned = useMemo(() => layoutScene(scene), [scene]);
-  const positionedRef = useRef<PositionedNode[]>(positioned);
-  positionedRef.current = positioned;
-
-  // Present layers for dynamic legend (fixes G5)
-  const presentKinds = useMemo(() => {
-    const s = new Set<EntityKind>();
-    for (const n of scene.nodes) s.add(n.kind);
-    return s;
-  }, [scene.nodes]);
-
-  const presentEdges = useMemo(() => {
-    const s = new Set<EdgeKind>();
-    for (const e of scene.edges) s.add(e.kind);
-    return s;
-  }, [scene.edges]);
-
-  const hasChangedDrivers = useMemo(() => scene.nodes.some((n) => n.changed), [scene.nodes]);
-
+  // Measure the settled container box once on mount and on resize (never clamps 0 -> 280 and causes GR1)
   useEffect(() => {
     if (viewMode !== "canvas") return;
-    const canvas = canvasRef.current;
     const wrap = wrapRef.current;
-    if (!canvas || !wrap) return;
+    if (!wrap) return;
 
-    const nodes = positioned;
+    const measure = (rawW: number, rawH: number) => {
+      const w = Math.round(rawW);
+      const h = Math.max(minHeight, Math.round(rawH));
+      if (w < 100) return;
+      setBoxSize((prev) => (Math.abs(prev.w - w) <= 2 && Math.abs(prev.h - h) <= 2 ? prev : { w, h }));
+    };
+
+    const rect = wrap.getBoundingClientRect();
+    measure(rect.width, rect.height);
+
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        measure(entry.contentRect.width, entry.contentRect.height);
+      }
+    });
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [viewMode, minHeight]);
+
+  // Compute deterministic analytical layout for the measured viewport width
+  const layout: LayoutResult = useMemo(() => {
+    const effectiveW = boxSize.w >= 100 ? boxSize.w : 960;
+    return layoutScene(scene, { viewportWidth: effectiveW, prevLaneOrder });
+  }, [scene, boxSize.w, prevLaneOrder]);
+
+  const layoutRef = useRef<LayoutResult>(layout);
+  layoutRef.current = layout;
+
+  useEffect(() => {
+    if (scene.layout === "lanes" && layout.laneOrder.length > 0) {
+      onLaneOrderChangeRef.current?.(layout.laneOrder);
+    }
+  }, [scene.layout, layout.laneOrder]);
+
+  // Present visual elements for dynamic legend (Section 9.5)
+  const legendFlags = useMemo(() => {
+    const hasDrivers = scene.nodes.some((n) => n.nodeKind === "driver");
+    const hasConstructors = scene.nodes.some((n) => n.nodeKind === "constructor");
+    const hasGhosts = scene.nodes.some((n) => n.nodeKind === "ghost");
+    const hasCircuits = scene.nodes.some((n) => n.nodeKind === "circuit");
+    const hasChanged = scene.nodes.some((n) => n.changed);
+    const hasTeammates = scene.edges.some((e) => e.kind === "teammate" && e.primaryPairing);
+    const hasWinsBadge = scene.nodes.some((n) => (n.winCount ?? 0) > 0);
+    const hasMetric = Boolean(scene.metric);
+    const hasPath = scene.edges.some((e) => e.kind === "path");
+    return {
+      hasDrivers,
+      hasConstructors,
+      hasGhosts,
+      hasCircuits,
+      hasChanged,
+      hasTeammates,
+      hasWinsBadge,
+      hasMetric,
+      hasPath,
+    };
+  }, [scene]);
+
+  // Main render + fit + tween + pointer lifecycle (runs ONLY when scene, layout, or settled box size changes)
+  useEffect(() => {
+    if (viewMode !== "canvas" || boxSize.w < 100) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const { w, h } = boxSize;
+    const nodes = layout.nodes;
+    const arrows = layout.arrows;
+    const arrowsByTarget = new Map(arrows.map((a) => [a.targetId, a]));
+
+    // Build 1-hop adjacency map for selection dimming (25% outside neighborhood)
     const adj = new Map<string, Set<string>>();
     for (const e of scene.edges) {
       if (!adj.has(e.source)) adj.set(e.source, new Set());
@@ -155,29 +351,51 @@ export function Ms2GraphCanvas({
       adj.get(e.target)!.add(e.source);
     }
 
-    const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // One-time deterministic fit for this (scene, layout, boxSize) with 24 px margin (Section 6.4)
+    const initialView = fitLayoutToBox(nodes, w, h, { top: 24, right: 24, bottom: 24, left: 24 });
+    viewRef.current = initialView;
+    setFitScaleState(initialView.scale);
+    setZoomPct(Math.round(initialView.scale * 100));
 
-    // Set up smooth 380ms eased position transition when nodes carry over between seasons
+    const reducedMotion =
+      typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // Configure 450 ms tween when scrubbing between season scenes (Section 9.2)
     if (animRef.current.raf) {
       cancelAnimationFrame(animRef.current.raf);
       animRef.current.raf = 0;
     }
-    const prevMap = prevPositionsRef.current;
-    const hasOverlap = !reducedMotion && prevMap.size > 0 && nodes.some((n) => prevMap.has(n.id));
+
+    const prevSnap = prevSnapshotRef.current;
+    const sameScene = prevSnap.sceneId === scene.id;
+    const canTween =
+      !reducedMotion &&
+      !sameScene &&
+      prevSnap.nodes.size > 0 &&
+      scene.layout === "lanes" &&
+      prevSnap.sceneId.startsWith("season-") &&
+      scene.id.startsWith("season-");
+
+    const curIds = new Set(nodes.map((n) => n.id));
+    const exiting = canTween ? [...prevSnap.nodes.values()].filter((p) => !curIds.has(p.id)) : [];
+
     animRef.current = {
       start: performance.now(),
-      duration: hasOverlap ? 380 : 0,
-      from: new Map(prevMap),
+      duration: canTween ? TWEEN_MS : 0,
+      from: canTween ? new Map(prevSnap.nodes) : new Map(),
+      exiting,
+      arrowsByTarget,
       raf: 0,
     };
 
+    let disposed = false;
+
     const draw = () => {
+      if (disposed) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const { w, h } = sizeRef.current;
-      if (w <= 0 || h <= 0) return;
 
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const targetW = Math.round(w * dpr);
       const targetH = Math.round(h * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -185,23 +403,43 @@ export function Ms2GraphCanvas({
         canvas.height = targetH;
       }
 
-      // Compute eased interpolation progress
+      const now = performance.now();
+      let rawT = 1;
       let ease = 1;
       if (animRef.current.duration > 0) {
-        const elapsed = performance.now() - animRef.current.start;
-        const rawT = Math.max(0, Math.min(1, elapsed / animRef.current.duration));
+        const elapsed = now - animRef.current.start;
+        rawT = Math.max(0, Math.min(1, elapsed / animRef.current.duration));
         ease = 1 - Math.pow(1 - rawT, 3);
         if (rawT >= 1) animRef.current.duration = 0;
       }
 
-      const renderNodes: PositionedNode[] =
-        ease < 1
-          ? nodes.map((n) => {
-              const prev = animRef.current.from.get(n.id);
-              if (!prev) return n;
-              return { ...n, x: prev.x + (n.x - prev.x) * ease, y: prev.y + (n.y - prev.y) * ease };
-            })
-          : nodes;
+      const ghostAlpha =
+        animRef.current.duration > 0 ? Math.min(1, (now - animRef.current.start) / GHOST_FADE_MS) : 1;
+
+      // Interpolate positions cleanly along straight lines (persisting) or routed Bezier curves (changers)
+      const renderNodes: Array<PositionedNode & { alpha: number }> = nodes.map((n) => {
+        if (ease >= 1) return { ...n, alpha: 1 };
+        const prev = animRef.current.from.get(n.id);
+        if (n.isGhost) {
+          return { ...n, alpha: ghostAlpha };
+        }
+        if (n.changed) {
+          const arrow = animRef.current.arrowsByTarget.get(n.id);
+          if (arrow) {
+            const pt = evalBezier(arrow.points, ease);
+            return { ...n, x: pt.x, y: pt.y, alpha: 1 };
+          }
+        }
+        if (prev) {
+          return {
+            ...n,
+            x: prev.x + (n.x - prev.x) * ease,
+            y: prev.y + (n.y - prev.y) * ease,
+            alpha: 1,
+          };
+        }
+        return { ...n, alpha: ease };
+      });
       const renderById = new Map(renderNodes.map((n) => [n.id, n]));
 
       ctx.save();
@@ -211,199 +449,316 @@ export function Ms2GraphCanvas({
 
       const view = viewRef.current;
       const { tx, ty, scale } = view;
+      const toScreen = (wx: number, wy: number) => ({ sx: wx * scale + tx, sy: wy * scale + ty });
 
-      // Quiet coordinate dot grid
-      const step = Math.max(26, 40 * scale);
-      const offX = ((tx % step) + step) % step;
-      const offY = ((ty % step) + step) % step;
-      ctx.fillStyle = GRID_DOT;
-      for (let gx = offX; gx < w; gx += step) {
-        for (let gy = offY; gy < h; gy += step) {
-          ctx.fillRect(gx, gy, 1, 1);
+      const activeSelectId = selectedRef.current;
+      const activeFocusId =
+        hoveredRef.current ?? kbdFocusRef.current ?? externalHighlightRef.current ?? activeSelectId;
+      const focusNeighbors = activeFocusId ? adj.get(activeFocusId) ?? new Set<string>() : null;
+      const isDimmed = (id: string) =>
+        activeFocusId !== null && id !== activeFocusId && !(focusNeighbors?.has(id) ?? false);
+
+      // 1. Optional horizontal 0 to 1 reliability axis for Q2
+      if (scene.axis) {
+        const axisY = 175 * scale + ty;
+        const leftPt = toScreen(-410, 0);
+        const rightPt = toScreen(410, 0);
+        const yClamped = Math.min(h - 32, Math.max(h - 46, axisY));
+        ctx.save();
+        ctx.strokeStyle = AXIS_RULE;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(leftPt.sx, yClamped);
+        ctx.lineTo(rightPt.sx, yClamped);
+        ctx.stroke();
+
+        ctx.fillStyle = INK_STEEL;
+        ctx.font = `600 12px "Barlow", system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (const tick of scene.axis.ticks) {
+          const txTick = leftPt.sx + ((tick - scene.axis.min) / (scene.axis.max - scene.axis.min)) * (rightPt.sx - leftPt.sx);
+          ctx.beginPath();
+          ctx.moveTo(txTick, yClamped - 4);
+          ctx.lineTo(txTick, yClamped + 4);
+          ctx.stroke();
+          ctx.fillText(scene.axis.formatTick(tick), txTick, yClamped + 7);
         }
+        ctx.restore();
       }
 
-      const focusId = hoveredRef.current ?? kbdFocusRef.current ?? externalHighlightId ?? selectedId;
-      const focusNeighbors = focusId ? adj.get(focusId) ?? new Set<string>() : null;
-
-      // 1. Edges in world space
+      // 2. Structural lane lines, teammate brackets, Q3/Q4 edges, and routed changedFrom arrows (world space)
       ctx.save();
       ctx.translate(tx, ty);
       ctx.scale(scale, scale);
 
       for (const e of scene.edges) {
+        if (e.kind === "changedFrom") continue; // drawn separately via collision-free Bezier router
         const a = renderById.get(e.source);
         const b = renderById.get(e.target);
         if (!a || !b) continue;
-        const incident = focusId !== null && (e.source === focusId || e.target === focusId);
-        const dimmed = focusId !== null && !incident;
-        const style = edgeStyle(e.kind, incident);
 
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.strokeStyle = style.color;
-        ctx.globalAlpha = dimmed ? 0.12 : e.kind === "changedFrom" ? (ease < 1 ? 0.95 : 0.72) : 0.92;
-        ctx.lineWidth = style.width / Math.sqrt(scale);
-        ctx.setLineDash(style.dash.map((v) => v / scale));
-        ctx.stroke();
+        const incident = activeFocusId !== null && (e.source === activeFocusId || e.target === activeFocusId);
+        const dimmed = activeFocusId !== null && !incident;
 
-        // Draw inline weight label on Q3 path edges
-        if (e.kind === "path" && e.label && !dimmed) {
-          const mx = (a.x + b.x) / 2;
-          const my = (a.y + b.y) / 2 - 14 / scale;
+        if (e.kind === "teammate") {
+          if (!e.primaryPairing && scene.layout === "lanes") continue;
+          // Section 4.4: thin bracket connecting two teammates in the same lane (never long dashed line across space)
+          if (scene.layout === "lanes" && Math.abs(a.x - b.x) < 4) {
+            const topY = Math.min(a.y, b.y);
+            const botY = Math.max(a.y, b.y);
+            const sideX = a.x - a.r - 8;
+            ctx.save();
+            ctx.strokeStyle = LINK_BRACKET;
+            ctx.globalAlpha = dimmed ? 0.2 : incident ? 0.95 : 0.7;
+            ctx.lineWidth = 1.4 / Math.sqrt(scale);
+            ctx.beginPath();
+            ctx.moveTo(sideX + 5, topY);
+            ctx.lineTo(sideX, topY);
+            ctx.lineTo(sideX, botY);
+            ctx.lineTo(sideX + 5, botY);
+            ctx.stroke();
+            ctx.restore();
+            continue;
+          }
+          // Ego scene teammate connector
           ctx.save();
-          ctx.setLineDash([]);
-          ctx.globalAlpha = 1;
-          ctx.font = `600 ${12 / scale}px "Barlow", system-ui, sans-serif`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = INK_SUB;
-          ctx.fillText(e.label, mx, my);
+          ctx.strokeStyle = LINK_BRACKET;
+          ctx.globalAlpha = dimmed ? 0.18 : 0.58;
+          ctx.lineWidth = 1.3 / Math.sqrt(scale);
+          ctx.setLineDash([4 / scale, 4 / scale]);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          ctx.restore();
+          continue;
+        }
+
+        if (e.kind === "racedFor") {
+          // Subtle vertical lane spine connecting constructor logo to drivers
+          ctx.save();
+          ctx.strokeStyle = incident ? LINK_RACED_HI : LINK_RACED;
+          ctx.globalAlpha = dimmed ? 0.15 : 1;
+          ctx.lineWidth = (incident ? 2 : 1.1) / Math.sqrt(scale);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          ctx.restore();
+          continue;
+        }
+
+        if (e.kind === "path") {
+          // Section 8 Q3 triptych connecting edge with crisp inline label
+          ctx.save();
+          ctx.strokeStyle = LINK_PATH;
+          ctx.globalAlpha = dimmed ? 0.25 : 0.92;
+          ctx.lineWidth = 2.2 / Math.sqrt(scale);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          if (e.label) {
+            const mx = (a.x + b.x) / 2;
+            const my = (a.y + b.y) / 2 - 14 / scale;
+            ctx.fillStyle = INK_LIGHT;
+            ctx.font = `600 ${12.5 / scale}px "Barlow", system-ui, sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(e.label, mx, my);
+          }
+          ctx.restore();
+          continue;
+        }
+
+        if (e.kind === "podiumAt") {
+          ctx.save();
+          ctx.strokeStyle = LINK_PODIUM;
+          ctx.globalAlpha = dimmed ? 0.12 : incident ? 0.9 : 0.45;
+          ctx.lineWidth = (incident ? 1.8 : 1) / Math.sqrt(scale);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
           ctx.restore();
         }
       }
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1;
 
-      // 2. Nodes in world space
-      const ordered = [...renderNodes].sort((a, b) => {
-        const rank = (n: PositionedNode) =>
-          n.id === focusId ? 5 : n.id === selectedId ? 4 : n.changed ? 3 : n.kind !== "Driver" ? 2 : 1;
-        return rank(a) - rank(b);
-      });
+      // Draw curved dashed changedFrom arrows with arrowheads (ghost -> changed driver, zero portrait intersections)
+      for (const arrow of arrows) {
+        const incident =
+          activeFocusId !== null && (arrow.sourceId === activeFocusId || arrow.targetId === activeFocusId);
+        const dimmed = activeFocusId !== null && !incident;
+        const color = incident ? LINK_CHANGED_HI : LINK_CHANGED;
 
-      for (const n of ordered) {
-        const isFocus = n.id === focusId;
-        const isSelected = n.id === selectedId;
-        const isNeighbor = focusNeighbors?.has(n.id) ?? false;
-        const dimmed = focusId !== null && !isFocus && !isNeighbor;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = dimmed ? 0.16 : ease < 1 ? 0.92 * ghostAlpha : 0.82;
+        ctx.lineWidth = (incident ? 2.2 : 1.65) / Math.sqrt(scale);
+        ctx.setLineDash([6 / scale, 4 / scale]);
+        strokeBezier(ctx, arrow.points);
 
-        ctx.globalAlpha = dimmed ? 0.2 : 1;
+        ctx.setLineDash([]);
+        const tip = evalBezier(arrow.points, 1);
+        const tan = evalBezierTangent(arrow.points, 1);
+        drawArrowhead(ctx, tip, tan, 8.5 / Math.sqrt(scale), color);
+        ctx.restore();
+      }
+      ctx.restore();
 
-        // Distinct fill per semantic channel (G3)
-        let fill = COLOR_DRIVER;
-        if (n.kind === "Constructor") {
-          fill = scene.id === "q2" && n.scaleValue !== undefined ? reliabilityColor(n.scaleValue) : COLOR_CONSTRUCTOR;
-        } else if (n.kind === "Circuit") {
-          fill = COLOR_CIRCUIT;
-        } else if (n.changed) {
-          fill = COLOR_DRIVER;
+      // 3. Disappearing nodes fading out during season tween
+      if (ease < 1 && animRef.current.exiting.length > 0) {
+        const fadeOut = 1 - ease;
+        for (const ex of animRef.current.exiting) {
+          const { sx, sy } = toScreen(ex.x, ex.y);
+          const effD = ex.diameter * scale;
+          ctx.save();
+          ctx.globalAlpha = fadeOut * 0.7;
+          const spr = sharedSprites.getSprite(toSpriteSpec(ex), effD, dpr, now, reducedMotion);
+          const drawSize = effD + spr.padCss * 2;
+          ctx.drawImage(spr.surface, sx - drawSize / 2, sy - drawSize / 2, drawSize, drawSize);
+          ctx.restore();
         }
+      }
 
-        drawNodeShape(ctx, n.kind, n.x, n.y, n.r);
-        ctx.fillStyle = fill;
-        ctx.fill();
+      // 4. Active nodes (rendered via pre-baked circular/logo offscreen sprites; zero per-frame clip())
+      let anyCrossfade = false;
+      for (const n of renderNodes) {
+        const { sx, sy } = toScreen(n.x, n.y);
+        const effD = n.diameter * scale;
+        const lod = spriteLod(effD);
+        const dimmed = isDimmed(n.id);
+        const isSelected = activeSelectId === n.id;
+        const isFocused = hoveredRef.current === n.id || kbdFocusRef.current === n.id || externalHighlightRef.current === n.id;
 
-        ctx.lineWidth = (isSelected || isFocus ? 2.4 : 1.25) / Math.sqrt(scale);
-        ctx.strokeStyle = isSelected || isFocus ? "#ffffff" : CANVAS_BG;
-        ctx.stroke();
+        ctx.save();
+        ctx.globalAlpha = (dimmed ? 0.25 : 1) * n.alpha;
 
-        // Changed primary constructor channel: crisp outer signal-red ring (distinct from mint teammate dashes)
-        if (n.changed) {
-          drawNodeShape(ctx, n.kind, n.x, n.y, n.r + 3.4 / Math.sqrt(scale));
-          ctx.lineWidth = 2.0 / Math.sqrt(scale);
-          ctx.strokeStyle = COLOR_CHANGED;
-          ctx.stroke();
-        }
+        if (lod === "dot" || n.compactDot) {
+          const color =
+            n.nodeKind === "circuit"
+              ? CIRCUIT_BLUE
+              : constructorAccentColor(n.teamId ?? n.rawId, n.teamName ?? n.label, n.year);
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(3.5, effD / 2), 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+        } else {
+          const spr = sharedSprites.getSprite(toSpriteSpec(n), effD, dpr, now, reducedMotion);
+          const drawSize = effD + spr.padCss * 2;
+          const dx = sx - drawSize / 2;
+          const dy = sy - drawSize / 2;
 
-        // Q1 win tick marks around driver circle
-        if (scene.id === "q1" && n.kind === "Driver" && (n.metrics.wins ?? 0) > 0) {
-          const wins = n.metrics.wins ?? 0;
-          const tickR0 = n.r + 2.2 / Math.sqrt(scale);
-          const tickR1 = n.r + 5.8 / Math.sqrt(scale);
-          ctx.strokeStyle = COLOR_CONSTRUCTOR;
-          ctx.lineWidth = 1.6 / Math.sqrt(scale);
-          for (let wIdx = 0; wIdx < wins; wIdx++) {
-            const ang = -Math.PI / 2 + (wIdx / Math.max(wins, 10)) * Math.PI * 2;
-            ctx.beginPath();
-            ctx.moveTo(n.x + Math.cos(ang) * tickR0, n.y + Math.sin(ang) * tickR0);
-            ctx.lineTo(n.x + Math.cos(ang) * tickR1, n.y + Math.sin(ang) * tickR1);
-            ctx.stroke();
+          if (spr.fallbackSurface && spr.fadeAlpha < 1) {
+            ctx.drawImage(spr.fallbackSurface, dx, dy, drawSize, drawSize);
+            ctx.save();
+            ctx.globalAlpha *= spr.fadeAlpha;
+            ctx.drawImage(spr.surface, dx, dy, drawSize, drawSize);
+            ctx.restore();
+            anyCrossfade = true;
+          } else {
+            ctx.drawImage(spr.surface, dx, dy, drawSize, drawSize);
+          }
+
+          // Race wins count ring for Q1 and Q4 (numeral inside 1 px ring, never rays)
+          if ((n.winCount ?? 0) > 0 && effD >= 24) {
+            drawWinBadge(ctx, sx, sy, effD / 2, n.winCount!);
           }
         }
 
-        // Selection or keyboard focus ring
-        if (isSelected || n.id === kbdFocusRef.current) {
-          drawNodeShape(ctx, n.kind, n.x, n.y, n.r + 6 / Math.sqrt(scale));
-          ctx.lineWidth = 1.6 / Math.sqrt(scale);
+        // Crisp 2 px keyboard/selection focus ring (Section 3: one focus ring style, flat, no glow)
+        if (isSelected || isFocused) {
+          ctx.globalAlpha = 1;
           ctx.strokeStyle = INK_LIGHT;
-          ctx.stroke();
+          ctx.lineWidth = 2;
+          const ringR = effD / 2 + (n.changed ? 7 : 4);
+          if (n.nodeKind === "driver") {
+            ctx.beginPath();
+            ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            ctx.strokeRect(sx - ringR, sy - ringR, ringR * 2, ringR * 2);
+          }
         }
+        ctx.restore();
       }
-      ctx.globalAlpha = 1;
-      ctx.restore();
 
-      // 3. Collision-free labels in screen space (fixes G2)
-      ctx.font = '600 12px "Barlow", system-ui, sans-serif';
-      ctx.textBaseline = "middle";
-      const placed = placeLabels(renderNodes, view, w, h, focusId, focusNeighbors, (txt) => ctx.measureText(txt).width);
+      // 5. Collision-tested crisp labels (never over images; respects LOD)
+      const measureWidth = (text: string, sizePx: number) => {
+        ctx.font = `600 ${sizePx}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+        return ctx.measureText(text).width;
+      };
+      const { placed } = placeLabels(renderNodes, view, w, h, layout.lanePitch, activeFocusId, measureWidth);
 
       for (const lbl of placed) {
-        const node = renderById.get(lbl.id);
+        const node = renderById.get(lbl.nodeId);
         if (!node) continue;
-        const isFocus = lbl.id === focusId;
-        const isSelected = lbl.id === selectedId;
-
-        if (lbl.leaderFrom) {
-          ctx.beginPath();
-          ctx.moveTo(lbl.leaderFrom.x, lbl.leaderFrom.y);
-          ctx.lineTo((lbl.box.x0 + lbl.box.x1) / 2, (lbl.box.y0 + lbl.box.y1) / 2);
-          ctx.strokeStyle = "rgba(197, 202, 209, 0.38)";
-          ctx.lineWidth = 1;
-          ctx.stroke();
+        const effD = node.diameter * scale;
+        const lod = spriteLod(effD);
+        if (lod === "dot" && lbl.nodeId !== activeFocusId) continue;
+        if (lod === "image-min-labels" && node.nodeKind === "driver" && !node.changed && lbl.nodeId !== activeFocusId) {
+          continue;
         }
 
-        ctx.fillStyle = "rgba(10, 11, 14, 0.88)";
-        ctx.fillRect(lbl.box.x0, lbl.box.y0, lbl.box.x1 - lbl.box.x0, lbl.box.y1 - lbl.box.y0);
+        const dimmed = isDimmed(lbl.nodeId);
+        const lineH = 13;
+        const startY = lbl.y - ((lbl.lines.length - 1) * lineH) / 2;
 
-        if (isFocus || isSelected || node.changed) {
-          ctx.strokeStyle = node.changed ? COLOR_CHANGED : INK_LIGHT;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(lbl.box.x0 + 0.5, lbl.box.y0 + 0.5, lbl.box.x1 - lbl.box.x0 - 1, lbl.box.y1 - lbl.box.y0 - 1);
-        }
+        ctx.save();
+        ctx.globalAlpha = (dimmed ? 0.25 : 1) * node.alpha;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
 
-        ctx.textAlign = lbl.align;
-        ctx.fillStyle = isFocus || isSelected ? INK_LIGHT : node.kind === "Constructor" ? COLOR_CONSTRUCTOR : node.kind === "Circuit" ? COLOR_CIRCUIT : INK_LIGHT;
-        ctx.fillText(lbl.text, lbl.x, lbl.y);
+        lbl.lines.forEach((line, idx) => {
+          const family =
+            line.tone === "steel" && /\d/.test(line.text)
+              ? `"JetBrains Mono", "Barlow Condensed", monospace`
+              : `"Barlow Condensed", "Arial Narrow", sans-serif`;
+          ctx.font = `${line.weight} ${line.size}px ${family}`;
+          ctx.fillStyle =
+            line.tone === "changed"
+              ? INK_CHANGED
+              : line.tone === "ghost"
+                ? INK_GHOST
+                : line.tone === "steel"
+                  ? INK_STEEL
+                  : INK_LIGHT;
+          ctx.fillText(line.text, lbl.x, startY + idx * lineH);
+        });
+        ctx.restore();
       }
 
       ctx.restore();
 
-      // Save final positions for next season transition
       if (ease >= 1) {
-        const nextMap = new Map<string, { x: number; y: number }>();
-        for (const n of nodes) nextMap.set(n.id, { x: n.x, y: n.y });
-        prevPositionsRef.current = nextMap;
-      } else {
+        const nextSnap = new Map<string, PositionedNode>();
+        for (const n of nodes) nextSnap.set(n.id, n);
+        prevSnapshotRef.current = { sceneId: scene.id, nodes: nextSnap };
+      }
+
+      if (ease < 1 || anyCrossfade) {
         animRef.current.raf = requestAnimationFrame(draw);
+      } else {
+        animRef.current.raf = 0;
       }
     };
 
     redrawRef.current = draw;
 
-    const doFit = (w: number, h: number) => {
-      sizeRef.current = { w, h };
-      const v = fitLayoutToBox(nodes, w, h, { top: 44, right: 20, bottom: 26, left: 20 });
-      viewRef.current = v;
-      setZoomPct(Math.round(v.scale * 100));
-      draw();
-    };
-
-    const rect = wrap.getBoundingClientRect();
-    doFit(Math.max(280, Math.round(rect.width)), Math.max(minHeight, Math.round(rect.height)));
-
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const nextW = Math.max(280, Math.round(entry.contentRect.width));
-        const nextH = Math.max(minHeight, Math.round(entry.contentRect.height));
-        if (Math.abs(nextW - sizeRef.current.w) > 2 || Math.abs(nextH - sizeRef.current.h) > 2) {
-          doFit(nextW, nextH);
-        }
-      }
+    const unsubSprites = sharedSprites.onUpdate(() => {
+      if (!disposed) draw();
     });
-    ro.observe(wrap);
 
+    // Wait up to 400 ms for visible scene images before first reveal, then draw (Section 5.3)
+    const specs = nodes.filter((n) => !n.compactDot).map(toSpriteSpec);
+    // Draw immediately with monograms so canvas is never blank, then refresh as soon as preloaded images resolve
+    draw();
+    void sharedSprites.preloadScene(specs).then(() => {
+      if (!disposed) draw();
+    });
+
+    // Pointer interaction (pan, wheel zoom, click select, hover tooltip)
     const screenToWorld = (sx: number, sy: number) => ({
       wx: (sx - viewRef.current.tx) / viewRef.current.scale,
       wy: (sy - viewRef.current.ty) / viewRef.current.scale,
@@ -411,12 +766,12 @@ export function Ms2GraphCanvas({
 
     const hitTest = (sx: number, sy: number): PositionedNode | null => {
       const { wx, wy } = screenToWorld(sx, sy);
-      const hitPad = 6 / viewRef.current.scale;
+      const pad = 6 / viewRef.current.scale;
       let best: PositionedNode | null = null;
       let bestDist = Infinity;
       for (const n of nodes) {
         const dist = Math.hypot(n.x - wx, n.y - wy);
-        if (dist <= n.r + hitPad && dist < bestDist) {
+        if (dist <= n.r + pad && dist < bestDist) {
           best = n;
           bestDist = dist;
         }
@@ -433,19 +788,14 @@ export function Ms2GraphCanvas({
       if (ev.button !== 0) return;
       canvas.setPointerCapture(ev.pointerId);
       const { sx, sy } = localCoords(ev);
-      const hit = hitTest(sx, sy);
-      if (hit) {
-        dragRef.current = { mode: "node", node: hit, startX: sx, startY: sy, moved: false };
-      } else {
-        dragRef.current = {
-          mode: "pan",
-          startX: sx,
-          startY: sy,
-          origTx: viewRef.current.tx,
-          origTy: viewRef.current.ty,
-          moved: false,
-        };
-      }
+      dragRef.current = {
+        mode: "pan",
+        startX: sx,
+        startY: sy,
+        origTx: viewRef.current.tx,
+        origTy: viewRef.current.ty,
+        moved: false,
+      };
     };
 
     const onPointerMove = (ev: PointerEvent) => {
@@ -454,20 +804,11 @@ export function Ms2GraphCanvas({
       if (drag.mode === "pan") {
         const dx = sx - drag.startX;
         const dy = sy - drag.startY;
-        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) drag.moved = true;
-        viewRef.current.tx = drag.origTx + dx;
-        viewRef.current.ty = drag.origTy + dy;
-        draw();
-        return;
-      }
-      if (drag.mode === "node") {
-        const dx = sx - drag.startX;
-        const dy = sy - drag.startY;
-        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) drag.moved = true;
-        const { wx, wy } = screenToWorld(sx, sy);
-        drag.node.x = wx;
-        drag.node.y = wy;
-        draw();
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) drag.moved = true;
+        if (drag.moved) {
+          viewRef.current = { ...viewRef.current, tx: drag.origTx + dx, ty: drag.origTy + dy };
+          draw();
+        }
         return;
       }
 
@@ -475,10 +816,12 @@ export function Ms2GraphCanvas({
       const nextId = hit ? hit.id : null;
       if (nextId !== hoveredRef.current) {
         hoveredRef.current = nextId;
-        setHoveredNode(hit);
-        onHoverNode?.(nextId);
+        setHoverInfo(hit ? { node: hit, x: sx, y: sy } : null);
+        onHoverNodeRef.current?.(nextId);
         canvas.style.cursor = hit ? "pointer" : "grab";
         draw();
+      } else if (hit) {
+        setHoverInfo({ node: hit, x: sx, y: sy });
       }
     };
 
@@ -486,16 +829,17 @@ export function Ms2GraphCanvas({
       const drag = dragRef.current;
       dragRef.current = { mode: "none" };
       if (canvas.hasPointerCapture(ev.pointerId)) canvas.releasePointerCapture(ev.pointerId);
-      if (drag.mode === "node" && !drag.moved) {
-        kbdFocusRef.current = drag.node.id;
-        setKbdFocusId(drag.node.id);
-        onSelect(drag.node);
-      } else if (drag.mode === "pan" && !drag.moved) {
+      if (drag.mode === "pan" && !drag.moved) {
         const { sx, sy } = localCoords(ev);
-        if (!hitTest(sx, sy)) {
+        const hit = hitTest(sx, sy);
+        if (hit) {
+          kbdFocusRef.current = hit.id;
+          setKbdFocusId(hit.id);
+          onSelectRef.current(hit);
+        } else {
           kbdFocusRef.current = null;
           setKbdFocusId(null);
-          onSelect(null);
+          onSelectRef.current(null);
         }
       }
     };
@@ -503,7 +847,7 @@ export function Ms2GraphCanvas({
     const onDoubleClick = (ev: MouseEvent) => {
       const { sx, sy } = localCoords(ev);
       const hit = hitTest(sx, sy);
-      if (hit) onFocusNode(hit);
+      if (hit && !hit.isGhost) onFocusNodeRef.current(hit);
     };
 
     const onWheel = (ev: WheelEvent) => {
@@ -511,10 +855,12 @@ export function Ms2GraphCanvas({
       const { sx, sy } = localCoords(ev);
       const factor = ev.deltaY < 0 ? 1.14 : 0.88;
       const prev = viewRef.current.scale;
-      const next = Math.max(0.45, Math.min(3.0, prev * factor));
-      viewRef.current.tx = sx - ((sx - viewRef.current.tx) / prev) * next;
-      viewRef.current.ty = sy - ((sy - viewRef.current.ty) / prev) * next;
-      viewRef.current.scale = next;
+      const next = Math.max(0.45, Math.min(2.8, prev * factor));
+      viewRef.current = {
+        tx: sx - ((sx - viewRef.current.tx) / prev) * next,
+        ty: sy - ((sy - viewRef.current.ty) / prev) * next,
+        scale: next,
+      };
       setZoomPct(Math.round(next * 100));
       draw();
     };
@@ -522,8 +868,8 @@ export function Ms2GraphCanvas({
     const onPointerLeave = () => {
       if (hoveredRef.current !== null) {
         hoveredRef.current = null;
-        setHoveredNode(null);
-        onHoverNode?.(null);
+        setHoverInfo(null);
+        onHoverNodeRef.current?.(null);
         draw();
       }
     };
@@ -536,8 +882,9 @@ export function Ms2GraphCanvas({
     canvas.addEventListener("wheel", onWheel, { passive: false });
 
     return () => {
+      disposed = true;
+      unsubSprites();
       if (animRef.current.raf) cancelAnimationFrame(animRef.current.raf);
-      ro.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
@@ -545,33 +892,43 @@ export function Ms2GraphCanvas({
       canvas.removeEventListener("dblclick", onDoubleClick);
       canvas.removeEventListener("wheel", onWheel);
     };
-  }, [positioned, scene.edges, scene.id, viewMode, minHeight, onSelect, onFocusNode, onHoverNode]);
+  }, [scene, layout, boxSize, viewMode]);
 
-  // Redraw immediately when selection, external highlight, or keyboard focus changes
+  // Redraw immediately on selection, external highlight, or keyboard focus change (never resets fit!)
   useEffect(() => {
     redrawRef.current();
   }, [selectedId, externalHighlightId, kbdFocusId]);
 
   const zoomBy = (factor: number) => {
-    const { w, h } = sizeRef.current;
+    const { w, h } = boxSize;
+    if (w < 100) return;
     const prev = viewRef.current.scale;
-    const next = Math.max(0.45, Math.min(3.0, prev * factor));
-    viewRef.current.tx = w / 2 - ((w / 2 - viewRef.current.tx) / prev) * next;
-    viewRef.current.ty = h / 2 - ((h / 2 - viewRef.current.ty) / prev) * next;
-    viewRef.current.scale = next;
+    const next = Math.max(0.45, Math.min(2.8, prev * factor));
+    viewRef.current = {
+      tx: w / 2 - ((w / 2 - viewRef.current.tx) / prev) * next,
+      ty: h / 2 - ((h / 2 - viewRef.current.ty) / prev) * next,
+      scale: next,
+    };
     setZoomPct(Math.round(next * 100));
     redrawRef.current();
   };
 
   const resetFit = () => {
-    const { w, h } = sizeRef.current;
-    const v = fitLayoutToBox(positionedRef.current, w, h, { top: 44, right: 20, bottom: 26, left: 20 });
+    const { w, h } = boxSize;
+    if (w < 100) return;
+    const v = fitLayoutToBox(layoutRef.current.nodes, w, h, { top: 24, right: 24, bottom: 24, left: 24 });
     viewRef.current = v;
+    setFitScaleState(v.scale);
     setZoomPct(Math.round(v.scale * 100));
     redrawRef.current();
   };
 
   const onCanvasKeyDown = (ev: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (ev.key === "?") {
+      ev.preventDefault();
+      setShowKeyMap((v) => !v);
+      return;
+    }
     const dirMap: Record<string, "up" | "down" | "left" | "right"> = {
       ArrowUp: "up",
       ArrowDown: "down",
@@ -581,56 +938,75 @@ export function Ms2GraphCanvas({
     const dir = dirMap[ev.key];
     if (dir) {
       ev.preventDefault();
-      const nextId = findNearestInDirection(positionedRef.current, kbdFocusRef.current ?? selectedId, dir, viewRef.current);
+      const nextId = findNearestInDirection(
+        layoutRef.current.nodes,
+        kbdFocusRef.current ?? selectedId,
+        dir,
+        viewRef.current,
+      );
       kbdFocusRef.current = nextId;
       setKbdFocusId(nextId);
-      const found = positionedRef.current.find((n) => n.id === nextId) ?? null;
-      setHoveredNode(found);
-      onHoverNode?.(nextId);
+      const found = layoutRef.current.nodes.find((n) => n.id === nextId) ?? null;
+      if (found) {
+        const sx = found.x * viewRef.current.scale + viewRef.current.tx;
+        const sy = found.y * viewRef.current.scale + viewRef.current.ty;
+        setHoverInfo({ node: found, x: sx, y: sy });
+      }
+      onHoverNodeRef.current?.(nextId);
       return;
     }
     if (ev.key === "Enter" || ev.key === " ") {
       ev.preventDefault();
-      const active = positionedRef.current.find((n) => n.id === (kbdFocusRef.current ?? selectedId));
-      if (active) onSelect(active);
+      const active = layoutRef.current.nodes.find((n) => n.id === (kbdFocusRef.current ?? selectedId));
+      if (active) onSelectRef.current(active);
       return;
     }
     if (ev.key === "Escape") {
       ev.preventDefault();
+      setShowKeyMap(false);
       kbdFocusRef.current = null;
       setKbdFocusId(null);
-      setHoveredNode(null);
-      onHoverNode?.(null);
-      onSelect(null);
+      setHoverInfo(null);
+      onHoverNodeRef.current?.(null);
+      onSelectRef.current(null);
     }
   };
 
-  const activeCanvasNode = hoveredNode ?? (kbdFocusId ? positioned.find((n) => n.id === kbdFocusId) ?? null : null);
+  // Keep tooltip anchored beside the hovered node inside the canvas box
+  const tooltipPos = useMemo(() => {
+    if (!hoverInfo || boxSize.w < 100) return null;
+    const tipW = 264;
+    const tipH = 78;
+    const left = hoverInfo.x + 28 + tipW < boxSize.w ? hoverInfo.x + 24 : Math.max(8, hoverInfo.x - tipW - 24);
+    const top = Math.max(8, Math.min(boxSize.h - tipH - 8, hoverInfo.y - tipH / 2));
+    return { left, top };
+  }, [hoverInfo, boxSize]);
 
   return (
     <div className={`ms2-graph-shell flex flex-col border-t border-b border-line bg-paper ${className}`}>
-      {/* Canvas toolbar: zoom controls (>= 40px targets, true minus glyph) + View as table toggle */}
+      {/* Canvas toolbar: >= 40px controls, true minus glyph, key map toggle, View as table */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
         <div className="min-w-0">
-          <p className="truncate font-display text-[1.05rem] font-bold text-ink">{scene.title}</p>
+          <p className="truncate font-display text-[1.08rem] font-bold text-ink">{scene.title}</p>
           <p className="truncate text-[0.82rem] text-steel">{scene.subtitle}</p>
         </div>
-        <div className="flex items-center gap-1.5">
+
+        <div className="flex flex-wrap items-center gap-1.5">
           {viewMode === "canvas" && (
             <>
               <button
                 type="button"
-                onClick={() => zoomBy(1.22)}
+                onClick={() => zoomBy(1.18)}
                 aria-label="Zoom in graph"
-                className="ms2-btn-control min-h-10 min-w-10 px-2.5 font-mono text-[1rem] leading-none"
+                className="ms2-btn-control min-h-10 min-w-10 text-[1rem] font-semibold"
               >
                 +
               </button>
               <button
                 type="button"
-                onClick={() => zoomBy(0.82)}
+                onClick={() => zoomBy(0.84)}
                 aria-label="Zoom out graph"
-                className="ms2-btn-control min-h-10 min-w-10 px-2.5 font-mono text-[1rem] leading-none"
+                className="ms2-btn-control min-h-10 min-w-10 text-[1rem] font-semibold"
               >
                 {"\u2212"}
               </button>
@@ -641,6 +1017,15 @@ export function Ms2GraphCanvas({
                 className="ms2-btn-control min-h-10 px-3 text-[0.82rem] font-semibold"
               >
                 Fit ({zoomPct}%)
+              </button>
+              <button
+                type="button"
+                aria-pressed={showKeyMap}
+                onClick={() => setShowKeyMap((v) => !v)}
+                aria-label="Toggle keyboard shortcuts"
+                className="ms2-btn-control min-h-10 min-w-10 text-[0.86rem] font-semibold"
+              >
+                ?
               </button>
             </>
           )}
@@ -656,35 +1041,82 @@ export function Ms2GraphCanvas({
       </div>
 
       {viewMode === "canvas" ? (
-        <div ref={wrapRef} className="relative w-full flex-1 select-none" style={{ minHeight: `${minHeight}px` }}>
+        <div
+          ref={wrapRef}
+          className="relative w-full flex-1 select-none"
+          style={{ height: `${minHeight}px`, minHeight: `${minHeight}px` }}
+        >
           <canvas
             ref={canvasRef}
             tabIndex={0}
             role="application"
+            data-scene={scene.id}
+            data-fit-scale={fitScaleState.toFixed(4)}
+            data-layout-hash={layout.hash}
             onKeyDown={onCanvasKeyDown}
-            aria-label={`${scene.title}. ${scene.nodes.length} nodes and ${scene.edges.length} relationships. Use arrow keys to move between nodes, Enter to select, Escape to clear.`}
+            aria-label={`${scene.title}. ${scene.nodes.length} nodes and ${scene.edges.length} relationships. Use arrow keys to step between nodes, Enter to select, Escape to clear, question mark for shortcuts.`}
             className="block h-full w-full touch-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink"
           />
-          {activeCanvasNode && (
-            <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 max-w-[18rem] border border-line2 bg-paper/95 px-3 py-2 text-[0.82rem] text-ink">
-              <p className="font-semibold text-ink">{activeCanvasNode.label}</p>
-              <p className="text-steel">
-                {activeCanvasNode.kind}
-                {activeCanvasNode.nationality ? `, ${activeCanvasNode.nationality}` : ""}
-                {activeCanvasNode.badge ? ` (${activeCanvasNode.badge})` : ""}
-              </p>
+
+          {/* Flat 1 px ruled tooltip beside the hovered node (Section 9.1: 56 px portrait/logo, name, one line) */}
+          {hoverInfo && tooltipPos && (
+            <div
+              className="pointer-events-none absolute z-10 flex w-[264px] items-center gap-3 border border-control bg-paper px-3 py-2"
+              style={{ left: `${tooltipPos.left}px`, top: `${tooltipPos.top}px` }}
+            >
+              <TooltipMedia node={hoverInfo.node} />
+              <div className="min-w-0">
+                <p className="truncate font-display text-[1rem] font-bold leading-tight text-ink">
+                  {hoverInfo.node.label}
+                </p>
+                <p className="mt-0.5 text-[0.8rem] leading-snug text-steel">{hoverInfo.node.tooltipLine}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Keyboard map text list toggled by "?" (Section 9.1) */}
+          {showKeyMap && (
+            <div className="absolute right-3 bottom-3 z-20 max-w-[18rem] border border-control bg-paper p-3 text-[0.82rem] text-steel">
+              <div className="flex items-center justify-between gap-2 border-b border-line pb-1.5">
+                <span className="font-semibold text-ink">Keyboard controls</span>
+                <button
+                  type="button"
+                  onClick={() => setShowKeyMap(false)}
+                  className="min-h-10 min-w-10 text-right text-[0.8rem] font-semibold text-steel hover:text-ink"
+                >
+                  Close
+                </button>
+              </div>
+              <dl className="mt-2 space-y-1">
+                <div className="flex justify-between gap-3">
+                  <dt className="ms2-mono text-ink">Arrows</dt>
+                  <dd>Move to nearest node</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="ms2-mono text-ink">Enter</dt>
+                  <dd>Select focused node</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="ms2-mono text-ink">Escape</dt>
+                  <dd>Clear selection</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="ms2-mono text-ink">?</dt>
+                  <dd>Show or hide this list</dd>
+                </div>
+              </dl>
             </div>
           )}
         </div>
       ) : (
-        <div tabIndex={0} aria-label={`${scene.title} table`} className="relative max-h-[520px] overflow-auto px-3 py-3">
+        <div tabIndex={0} aria-label={`${scene.title} table`} className="relative max-h-[540px] overflow-auto px-3 py-3">
           <table className="w-full min-w-[460px] border-collapse text-left text-[0.86rem]">
             <caption className="sr-only">{scene.title}: nodes and connections</caption>
             <thead>
               <tr className="border-b border-line2 text-steel">
                 <th className="px-2.5 py-2 font-semibold">Entity</th>
-                <th className="px-2.5 py-2 font-semibold">Type</th>
-                <th className="px-2.5 py-2 font-semibold">Note</th>
+                <th className="px-2.5 py-2 font-semibold">Role</th>
+                <th className="px-2.5 py-2 font-semibold">Context</th>
                 <th className="px-2.5 py-2 text-right font-semibold">Links</th>
               </tr>
             </thead>
@@ -694,14 +1126,16 @@ export function Ms2GraphCanvas({
                   <td className="px-2.5 py-2">
                     <button
                       type="button"
-                      onClick={() => onSelect(n)}
+                      onClick={() => onSelectRef.current(n)}
                       className="min-h-10 text-left font-semibold text-ink underline-offset-2 hover:underline"
                     >
                       {n.label}
                     </button>
                   </td>
-                  <td className="px-2.5 py-2 text-steel">{n.kind}</td>
-                  <td className="px-2.5 py-2 text-steel">{n.badge ?? n.nationality}</td>
+                  <td className="px-2.5 py-2 text-steel">
+                    {n.isGhost ? `Previous team (${n.year})` : n.kind}
+                  </td>
+                  <td className="px-2.5 py-2 text-steel">{n.tooltipLine}</td>
                   <td className="figure px-2.5 py-2 text-right text-ink">{n.degree}</td>
                 </tr>
               ))}
@@ -710,69 +1144,100 @@ export function Ms2GraphCanvas({
         </div>
       )}
 
-      {/* Dynamic legend: lists ONLY shapes and edge channels present in the active scene (fixes G3, G5) */}
-      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-line px-3 py-2 text-[0.8rem] text-steel">
+      {/* Dynamic sprite-matched legend (Section 9.5: only items present in current scene) */}
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-line px-3 py-2.5 text-[0.8rem] text-steel">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          {presentKinds.has("Driver") && (
+          {legendFlags.hasDrivers && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR_DRIVER }} aria-hidden />
-              Driver
-            </span>
-          )}
-          {hasChangedDrivers && (
-            <span className="inline-flex items-center gap-1.5 text-ink">
               <span
-                className="inline-block h-3 w-3 rounded-full border-2"
-                style={{ borderColor: COLOR_CHANGED, background: COLOR_DRIVER }}
-                aria-hidden
+                className="inline-block h-3.5 w-3.5 rounded-full border-2 border-ink bg-panel2"
+                aria-hidden="true"
               />
-              Changed constructor
+              Driver portrait (team-color ring)
             </span>
           )}
-          {presentKinds.has("Constructor") && (
+          {legendFlags.hasChanged && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5" style={{ background: COLOR_CONSTRUCTOR }} aria-hidden />
-              Constructor
+              <span
+                className="inline-block h-3.5 w-3.5 rounded-full border-2 border-signal bg-panel2"
+                aria-hidden="true"
+              />
+              Changed primary team
             </span>
           )}
-          {presentKinds.has("Circuit") && (
+          {legendFlags.hasConstructors && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rotate-45" style={{ background: COLOR_CIRCUIT }} aria-hidden />
-              Circuit
+              <span
+                className="inline-block h-3.5 w-3.5 border border-control bg-panel2"
+                style={{ borderTopWidth: "2px", borderTopColor: "var(--ms2-constructor)" }}
+                aria-hidden="true"
+              />
+              Constructor logo plate
             </span>
           )}
-          {presentEdges.has("racedFor") && (
+          {legendFlags.hasGhosts && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-0 w-4 border-t-2" style={{ borderColor: COLOR_RACED_HI }} aria-hidden />
-              Raced for
+              <span
+                className="inline-block h-3.5 w-3.5 border border-dashed border-steel opacity-65"
+                aria-hidden="true"
+              />
+              Previous-season team (ghost)
             </span>
           )}
-          {presentEdges.has("changedFrom") && (
+          {legendFlags.hasChanged && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-0 w-4 border-t-2 border-dashed" style={{ borderColor: COLOR_CHANGED }} aria-hidden />
-              Previous season team
+              <span className="inline-block w-5 border-t-2 border-dashed border-signal" aria-hidden="true" />
+              Moved from previous team
             </span>
           )}
-          {presentEdges.has("teammate") && (
+          {legendFlags.hasTeammates && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-0 w-4 border-t-2 border-dashed" style={{ borderColor: COLOR_TEAMMATE }} aria-hidden />
-              Teammates
+              <span
+                className="inline-block h-3 w-1.5 border-y border-l"
+                style={{ borderColor: "var(--ms2-teammate)" }}
+                aria-hidden="true"
+              />
+              Primary teammates
             </span>
           )}
-          {presentEdges.has("podiumAt") && (
+          {legendFlags.hasWinsBadge && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-0 w-4 border-t-2 border-dotted" style={{ borderColor: COLOR_PODIUM }} aria-hidden />
-              Podium or win at circuit
+              <span
+                className="inline-flex h-4 w-4 items-center justify-center rounded-full border text-[0.75rem] font-bold text-ink"
+                style={{ borderColor: "var(--ms2-constructor)" }}
+                aria-hidden="true"
+              >
+                W
+              </span>
+              Race wins count
             </span>
           )}
-          {presentEdges.has("path") && (
+          {legendFlags.hasMetric && scene.metric && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-0 w-4 border-t-2" style={{ borderColor: COLOR_PATH }} aria-hidden />
-              Shared constructor path
+              <span className="ms2-mono text-[0.75rem] text-ink" aria-hidden="true">
+                123
+              </span>
+              {scene.metric.name} numeral
+            </span>
+          )}
+          {legendFlags.hasCircuits && (
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-block h-3.5 w-3.5 border"
+                style={{ borderColor: "var(--ms2-circuit)" }}
+                aria-hidden="true"
+              />
+              Circuit plate
+            </span>
+          )}
+          {legendFlags.hasPath && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-5 border-t-2 border-ink" aria-hidden="true" />
+              Head-to-head race count
             </span>
           )}
         </div>
-        <span className="text-mute">Drag to pan, scroll to zoom, click to inspect, arrow keys to step</span>
+        <span className="text-[0.76rem] text-mute">Drag to pan, scroll to zoom, click to inspect, ? for keys</span>
       </div>
     </div>
   );
