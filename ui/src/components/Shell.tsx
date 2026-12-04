@@ -49,7 +49,7 @@ function items(): NavItem[] {
     { key: "race", label: "Race", short: "Race", to: lastRacePath(), icon: "flagGrid" },
     { key: "analysis", label: "Analysis", short: "Errors", to: "/analysis", icon: "target" },
     { key: "race-lab", label: "Lab", short: "Lab", to: "/race-lab", icon: "flask" },
-    { key: "model", label: "Research", short: "Research", to: "/model", icon: "bookOpen", children: ["method", "guide"] },
+    { key: "model", label: "Research", short: "Research", to: "/model", icon: "bookOpen", children: ["method", "guide", "ms2"] },
   ];
 }
 
@@ -132,6 +132,7 @@ export function Shell({ section, children }: { section: string; children: ReactN
 
 /** Pages that belong to a destination without a place in the bar. They live under "More", and the destination that owns them stays marked. */
 export const MORE: { key: string; label: string; detail: string; to: string }[] = [
+  { key: "ms2", label: "Milestone 2 KG", detail: "Neo4j schema, explorer and Cypher", to: "/ms2" },
   { key: "method", label: "Method and data", detail: "The pipeline, step by step", to: "/method" },
   { key: "guide", label: "How to read this site", detail: "What every marker and value means", to: "/guide" },
   { key: "history", label: "History graph", detail: "Drivers, teams and races as a graph", to: "/history" },
@@ -426,6 +427,7 @@ const FOOTER_LINKS: { title: string; links: { label: string; to: string }[] }[] 
   {
     title: "Understand",
     links: [
+      { label: "Milestone 2 knowledge graph", to: "/ms2" },
       { label: "The model and its limits", to: "/model" },
       { label: "Method walkthrough", to: "/method" },
       { label: "How to read this site", to: "/guide" },

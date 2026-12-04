@@ -18,6 +18,17 @@
 import { mulberry32 } from "../../../lib/random.ts";
 import { ENGINE_BRAKE, brakeDecel, dragDecel, driveAccel, gripLat, slew, tow, wake } from "./dynamics.ts";
 import { A_BRAKE, circuit, gap, wrap, type Track, type TrackPoint } from "./track.ts";
+import {
+  FRONT_RADIUS,
+  PIT_LIMIT_MS,
+  brakeEfficiency,
+  completeVehicleLap,
+  createVehicleState,
+  effectiveGripMultiplier,
+  inDrsZone,
+  stepVehicle,
+  type VehicleState,
+} from "./vehicle.ts";
 
 /** Metres: a car is this long and wide, and two cars never overlap by more than the margins used below. */
 export const CAR_LENGTH = 5.6;
@@ -60,6 +71,9 @@ export interface Input {
   boost: boolean;
   /** The person is driving; false is the autopilot. */
   manual: boolean;
+  /** Optional one-shot paddle shifts when manual gearbox is enabled. */
+  shiftUp?: boolean;
+  shiftDown?: boolean;
 }
 
 export interface Car {
@@ -87,6 +101,13 @@ export interface Car {
   ahead: boolean;
   /** Heading relative to the road, radians, positive turns left (the sign three.js uses for a rotation about up). */
   yaw: number;
+  /** Opponent front wheel steer angle (-1..1), accumulated wheel spin (rad), brake glow (0..1), DRS (0..1), plank sparks (0..1), and pit lane flag. */
+  steer: number;
+  wheelSpin: number;
+  brakeGlow: number;
+  drs: number;
+  plankSparks: number;
+  inPit: boolean;
 }
 
 export interface Player {
@@ -147,6 +168,24 @@ export interface Race {
   maxCars: number;
   /** Scratch, so stepping allocates nothing. */
   tmp: TrackPoint;
+  /** Full F1 vehicle dynamics state (tyres, brakes, weight transfer, ERS, DRS, pit stops, lap timing). */
+  vehicle: VehicleState;
+}
+
+/** True when (s, d) lies on the outside of a heavy corner where gravel traps are placed. */
+export function isCornerGravel(track: Track, s: number, d: number): boolean {
+  const absD = Math.abs(d);
+  if (absD < 6.0) return false;
+  const side = Math.sign(d);
+  for (let i = 0; i < track.corners.length; i++) {
+    const c = track.corners[i];
+    if (c.radius > 75) continue;
+    // Gravel sits on the outside of the corner (-c.side)
+    if (side !== -c.side) continue;
+    const dist = Math.abs(gap(c.apex, s, track.length));
+    if (dist < 65) return true;
+  }
+  return false;
 }
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -160,6 +199,7 @@ function newCar(slot: number): Car {
   return {
     slot, active: false, livery: slot % 5, number: 0, s: 0, d: 0, latV: 0, v: 0, a: 0, pace: 1, lane: 0,
     role: "traffic", phase: "cruise", side: 1, duel: 0, ttl: 0, g: 0, ahead: false, yaw: 0,
+    steer: 0, wheelSpin: 0, brakeGlow: 0, drs: 0, plankSparks: 0, inPit: false,
   };
 }
 
@@ -169,8 +209,8 @@ export const NUMBERS = [1, 4, 11, 14, 16, 18, 22, 23, 27, 31, 33, 44, 55, 63, 77
 /** Where grid slot j sits: staggered left and right, each one a row further back from the line. */
 export const gridSlot = (j: number): { s: number; d: number } => ({ s: -(GRID_BACK + GRID_GAP * j), d: j % 2 === 0 ? -2.3 : 2.3 });
 
-export function createRace(seed = 7, maxCars = 6): Race {
-  const track = circuit();
+export function createRace(seed = 7, maxCars = 6, customTrack?: Track): Race {
+  const track = customTrack ?? circuit();
   const rng = mulberry32(seed);
   // on the grid: the cars in front of the player are all on the road, so the player starts as far back as the cars drawn allow
   const slot = Math.min(START_POSITION, maxCars) - 1;
@@ -188,6 +228,7 @@ export function createRace(seed = 7, maxCars = 6): Race {
     timers: { passMe: 5.5, slow: 9, ambient: 2 },
     lastSide: -1, stats: { contacts: 0, spawns: 0, passedBy: 0, passed: 0, left: 0, right: 0 }, maxCars,
     tmp: { s: 0, x: 0, y: 0, z: 0, tx: 0, tz: 0, rx: 0, rz: 0, curv: 0 },
+    vehicle: createVehicleState("medium", "day"),
   };
   // the cars in front, one per slot. Some are quicker and pull away; the two nearest the player are slower, so the player has places to take at once
   const paces = [0.035, 0.02, -0.1, 0.012, -0.15];
@@ -307,14 +348,19 @@ function lateral(c: { d: number; latV: number; v: number }, target: number, dt: 
 
 function stepPlayer(r: Race, dt: number, input: Input) {
   const p = r.player;
+  const v = r.vehicle;
   const track = r.track;
   let throttle: number;
   let brake: number;
   let boost = 0;
   // the air: the tow behind a car, and the downforce lost in its wake (for the person at the wheel)
   const air = input.manual ? followedClosely(r) : NO_AIR;
+  // compound, temperature, wear, wetness, load sensitivity and ground-effect aero scale real tyre grip
+  const tyreScale = input.manual ? clamp(effectiveGripMultiplier(v, p.v), 0.36, 1.16) : 1;
+  const aeroScale = input.manual ? (1 - 0.18 * v.damage) * v.aeroEff : 1;
+  let impactImpulse = 0;
   // what the tyres can hold across the road now: less in the wake of a car, and less off the tarmac
-  const grip = gripLat(p.v) * (1 - air.wake) * (1 - 0.45 * p.kerb);
+  const grip = gripLat(p.v) * tyreScale * aeroScale * (1 - air.wake) * (1 - 0.45 * p.kerb);
   const bend = track.into(p.s + 2, r.tmp).curv;
   const aLat = p.v * p.v * Math.abs(bend);
   // too fast for the bend: the front lets go and the car runs wide
@@ -339,17 +385,37 @@ function stepPlayer(r: Race, dt: number, input: Input) {
     throttle = slew(p.throttle, clamp(input.throttle, 0, 1), 4.5, 9, dt);
     brake = slew(p.brake, clamp(input.brake, 0, 1), 7, 12, dt);
     p.wheel = slew(p.wheel, clamp(input.steer, -1, 1), 3.6, 6.5, dt);
-    boost = input.boost && p.v > 20 ? 1 : 0;
-    // the assist keeps the car on the road, so the wheel sets how fast it moves across it: quicker as speed builds, never faster than the tyres allow
-    const want = p.wheel * 5.6 * clamp(p.v / 45, 0.35, 1);
+    boost = input.boost && p.v > 20 && v.ers > 0.02 ? 1 : 0;
+    // steer authority responds to tyre grip, front-axle understeer balance, and trail-braking rotation
+    const understeerScrub = v.balance < -0.15 ? 1 + v.balance * 0.28 : 1;
+    const trailRotate = brake > 0.15 && brake < 0.78 && Math.abs(p.wheel) > 0.15 ? 1 + (0.6 - v.setup.brakeBias) * 2.4 : 1;
+    const want = p.wheel * 5.6 * clamp(p.v / 45, 0.35, 1) * clamp(tyreScale, 0.62, 1.12) * understeerScrub * trailRotate;
     p.latV += clamp((want - p.latV) * 7, -grip, grip) * dt;
     if (excess > 0) p.latV -= Math.sign(bend) * Math.min(excess, 1.6) * 36 * dt;
+    // wheelspin oversteer wiggle when TC is off and driver floors throttle over kerbs or wet
+    if (v.wheelspin > 0.2) p.latV += Math.sin(r.t * 17) * v.wheelspin * 3.8 * dt;
+    // rear lockup instability when brake bias is set too far rearward with ABS off
+    if (v.lockupRear > 0.25) p.latV += Math.sin(r.t * 21 + 0.7) * v.lockupRear * 3.2 * dt;
     p.d += p.latV * dt;
     if (Math.abs(p.d) > EDGE) {
+      const hitSpeed = Math.abs(p.latV) + p.v * 0.08;
       p.d = Math.sign(p.d) * EDGE;
       p.latV = 0;
-      // the barrier: the car sheds speed against it
+      // the barrier: the car sheds speed against it, emits contact sparks, and takes light front-wing scrape damage
       p.v *= 1 - Math.min(1, 0.6 * dt);
+      if (p.v > 18) {
+        impactImpulse = Math.max(impactImpulse, clamp(hitSpeed / 14, 0.2, 0.9));
+        v.damage = Math.min(1, v.damage + 0.08 * dt);
+      }
+    }
+    // glancing wheel-to-wheel contact impulse if manual car brushes an opponent closely
+    for (let ci = 0; ci < r.cars.length; ci++) {
+      const c = r.cars[ci];
+      if (!c.active) continue;
+      if (Math.abs(c.g) < CAR_LENGTH + 0.4 && Math.abs(c.d - p.d) < CAR_WIDTH + 0.25) {
+        impactImpulse = Math.max(impactImpulse, 0.55);
+        v.damage = Math.min(1, v.damage + 0.04 * dt);
+      }
     }
   }
 
@@ -357,12 +423,32 @@ function stepPlayer(r: Race, dt: number, input: Input) {
   if (input.manual) {
     // the person at the wheel gets the car as it is: tyre-limited then power-limited, drag and downforce, engine braking, the friction circle
     const coasting = throttle < 0.1 && brake < 0.1;
+    const fuelMassScale = 893 / (798 + v.fuelKg);
+    const ersBoost = v.ersDeploying ? 0.12 : 0;
+    const drsCut = 0.16 * v.drsOpen;
+    const lockPenalty = 1 - 0.18 * v.lockup;
+    const spinPenalty = 1 - 0.2 * v.wheelspin;
+    const shiftCutScale = 1 - 0.45 * v.shiftCut;
+    const avgBrakeTemp = (v.brakeTemp[0] + v.brakeTemp[1]) * 0.5;
+    const brkThermal = brakeEfficiency(avgBrakeTemp);
+    const gravelDrag = v.surface === "gravel" ? 13 : 0;
+    // optional manual gearbox rev limiter when player holds a low gear too long
+    const kmhNow = p.v * 3.6;
+    const revLim = v.assists.manualShift && v.gear < 8 && kmhNow > GEARS[v.gear] + 10 ? 0.18 : 1;
     a =
-      throttle * driveAccel(p.v, circle) * (1 + 0.1 * boost) -
-      brake * (brakeDecel(p.v, circle) + dragDecel(p.v)) -
-      dragDecel(p.v) * (1 - 0.1 * boost) * (1 - air.tow) -
+      throttle * driveAccel(p.v, circle * clamp(tyreScale, 0.42, 1.08)) * fuelMassScale * spinPenalty * shiftCutScale * revLim * (1 + 0.1 * boost + ersBoost) -
+      brake * (brakeDecel(p.v, circle) * clamp(tyreScale, 0.55, 1.08) * lockPenalty * brkThermal + dragDecel(p.v)) -
+      dragDecel(p.v) * (1 - 0.1 * boost) * (1 - drsCut) * (1 - air.tow) * (1 + 0.14 * v.damage) -
       (coasting ? ENGINE_BRAKE * clamp(p.v / 45, 0, 1) : 0) -
-      excess * 22;
+      excess * 22 -
+      gravelDrag;
+    // pit-lane speed limit and stationary tyre-change box
+    if (v.pitPhase === "stopped") {
+      a = -p.v * 14;
+      p.v = Math.max(0, p.v - 30 * dt);
+    } else if (v.pitPhase === "entering" || v.pitPhase === "exiting") {
+      if (p.v > PIT_LIMIT_MS) a = Math.min(a, (PIT_LIMIT_MS - p.v) * 6);
+    }
     // the assist: closing speed on a car in the way is capped
     const cap = followLimit(r, p, null);
     if (p.v > cap) a = Math.min(a, (cap - p.v) * 4);
@@ -389,6 +475,49 @@ function stepPlayer(r: Race, dt: number, input: Input) {
   const turn = track.into(p.s + 4, r.tmp).curv;
   const wheel = clamp(turn * 36 - p.latV * 0.11, -1, 1);
   p.steer += (wheel - p.steer) * Math.min(1, 9 * dt);
+
+  // update gearbox & full vehicle physical state (substepped 3x for smooth thermal & suspension integration)
+  const prevGear = v.gear;
+  const kmh = p.v * 3.6;
+  if (input.manual && v.assists.manualShift) {
+    if (input.shiftUp) v.gear = Math.min(8, v.gear + 1);
+    if (input.shiftDown) v.gear = Math.max(1, v.gear - 1);
+    if (kmh < 25) v.gear = 1;
+  } else {
+    v.gear = gearFor(kmh, v.gear);
+  }
+  if (r.released && v.gear > prevGear) v.shiftCut = 1;
+  else if (r.released && v.gear < prevGear) v.downshiftBlip = 1;
+  const frac = revFraction(kmh, v.gear);
+  v.rpm = r.released ? (v.gear === 1 ? 4500 + 8600 * frac : 8400 + 5400 * frac) : 5200 + 3000 * (r.lights / 5);
+  const bump = Math.sin(r.t * 47 + p.s * 0.08) * 0.55 + Math.sin(r.t * 83 + p.s * 0.17 + 1.1) * 0.45;
+  const signedLat = p.v * p.v * bend;
+  const inGravel = isCornerGravel(track, p.s, p.d);
+  const subDt = dt / 3;
+  for (let sub = 0; sub < 3; sub++) {
+    stepVehicle(v, subDt, {
+      s: p.s,
+      d: p.d,
+      speed: p.v,
+      accelLong: p.a,
+      accelLat: signedLat,
+      throttle,
+      brake,
+      steer: p.steer,
+      boost: boost > 0.5,
+      kerb: p.kerb,
+      wake: air.wake,
+      trackLength: track.length,
+      released: r.released,
+      manual: input.manual,
+      inCornerGravel: inGravel,
+      bumpNoise: bump,
+      impactImpulse: sub === 0 ? impactImpulse : 0,
+      drsZones: track.drsZones,
+      sectors: track.sectors,
+      pitWindow: track.pit,
+    });
+  }
 }
 
 /**
@@ -450,7 +579,8 @@ function chooseLane(r: Race, me: { s: number; d: number; v: number }, self: Car 
 function stepCar(r: Race, c: Car, dt: number) {
   const track = r.track;
   const p = r.player;
-  const limit = track.limit(c.s);
+  const wetFactor = 1 - r.vehicle.wetness * 0.16;
+  const limit = track.limit(c.s) * wetFactor;
   let target = c.pace * limit;
   let lane: number;
 
@@ -474,6 +604,23 @@ function stepCar(r: Race, c: Car, dt: number) {
   c.s = wrap(c.s + c.v * dt, track.length);
   lateral(c, lane, dt);
   c.yaw = -Math.atan2(c.latV, Math.max(c.v, 8));
+  // opponent wheel spin, front steering, brake glow and DRS actuation
+  c.wheelSpin = (c.wheelSpin + (c.v / FRONT_RADIUS) * dt) % (Math.PI * 200);
+  const cTurn = track.into(c.s + 4, r.tmp).curv;
+  const cSteer = clamp(cTurn * 36 - c.latV * 0.11, -1, 1);
+  c.steer += (cSteer - c.steer) * Math.min(1, 10 * dt);
+  const heatTarget = c.a < -9 ? clamp((-c.a - 9) / 26, 0, 1) : 0;
+  c.brakeGlow += (heatTarget - c.brakeGlow) * Math.min(1, (heatTarget > c.brakeGlow ? 5 : 2.2) * dt);
+  const drsTarget = r.vehicle.wetness < 0.25 && inDrsZone(c.s, track.length, track.drsZones) && c.v > 62 && c.a > -2 ? 1 : 0;
+  c.drs += (drsTarget - c.drs) * Math.min(1, 12 * dt);
+  // physically motivated opponent titanium plank sparks: downforce squat + track bump wave + kerb strikes (zero random timer)
+  const cSpeedNorm = clamp((c.v - 54) / 32, 0, 1);
+  const cRoadWave = Math.max(0, Math.sin(c.s * 0.095 + c.slot * 1.1) * Math.sin(c.s * 0.21 + 0.5));
+  const cKerb = Math.max(0, Math.abs(c.d) - 5.2) * 0.9;
+  const cComp = clamp((cSpeedNorm * cSpeedNorm * (0.45 + cRoadWave * 0.95) + cKerb) * (1 - r.vehicle.wetness * 0.6), 0, 1);
+  const cSparkTarget = c.v > 52 ? cComp : 0;
+  c.plankSparks += (cSparkTarget - c.plankSparks) * Math.min(1, (cSparkTarget > c.plankSparks ? 24 : 12) * dt);
+  c.inPit = c.role === "slow" && c.v < 34 && (c.s > track.pit.from || c.s < track.pit.to);
 }
 
 /* ------------------------------------------------------------------ the choreographer */
@@ -656,6 +803,7 @@ function bookkeeping(r: Race) {
   const lap = START_LAP + Math.max(0, Math.floor((p.travelled + r.startS) / L) - 1);
   if (lap !== r.lap) {
     r.lap = lap;
+    completeVehicleLap(r.vehicle);
     r.events.push({ kind: "lap", lap });
   }
 }

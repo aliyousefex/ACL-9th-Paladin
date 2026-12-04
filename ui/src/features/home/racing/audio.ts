@@ -1,16 +1,15 @@
 /**
- * The sound of the onboard preview, made in the browser and only once somebody asks for it.
+ * Authentic procedural Formula 1 hybrid audio engine, synthesised entirely in Web Audio
+ * with zero external audio files and created only after explicit user consent.
  *
- *  - The player's engine: a V6-ish note (a sawtooth and a square an octave up, through a filter that opens with the throttle) whose
- *    pitch follows the revs the instruments show, with a dip at each gear change, crackle when the throttle is lifted at speed and
- *    a rumble over the kerbs.
- *  - Wind, which grows with speed, and tyre noise when the car is near the limit of its grip.
- *  - Each car on the road has its own voice, panned to the side it is on and shifted in pitch as it comes up and goes by (a
- *    Doppler shift, a little exaggerated), so a pass is heard before it is seen.
- *  - The spotter's radio (see callouts.ts): a two-tone chirp and the line spoken by the browser's own speech voice.
- *
- * Nothing is loaded and nothing is recorded: every sound is an oscillator or noise shaped by filters. There is no audio file, and
- * the page never creates an audio context until the person presses the sound button (browsers do not allow it earlier either).
+ * Layers:
+ *  - 1.6L V6 Turbo-Hybrid ICE (0.5x, 1x, 1.5x, 2x firing orders, asymmetric exhaust saturation,
+ *    throttle-linked formant filter, gear-shift ignition cut, and downshift overrun crackle)
+ *  - Turbocharger spool whistle tracking lagged boost pressure + lift-off wastegate flutter
+ *  - MGU-K electric hybrid whine on ERS deployment and regenerative braking
+ *  - Pacejka-driven tyre scrub/lockup squeal and carbon-carbon brake chirp
+ *  - Aerodynamic wind rush, kerb rumble, gravel rattle, wet-track rain spray, and pit-limiter stutter
+ *  - Spatialized Doppler opponent voices + radio spotter callouts
  */
 import { createSpotter, type Callout } from "./callouts.ts";
 import { gripLat } from "./dynamics.ts";
@@ -25,6 +24,8 @@ export interface RaceAudio {
   disable(): void;
   /** The picture is running (true) or at rest (false): sound rests with it. */
   run(running: boolean): void;
+  /** Adjust acoustic brightness between enclosed cockpit and exterior cameras. */
+  setPerspective(exterior: boolean): void;
   /** Back to the grid. */
   reset(): void;
   /** Called once a frame with the race as it is, and the events not yet handed to the page. */
@@ -36,9 +37,9 @@ const MAX_VOICES = 8;
 const SPEED_OF_SOUND = 343;
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
-/** Engine revs, rpm, from the gear and how far through it the car is: a sawtooth as the real thing has between gear changes. */
-const revs = (gear: number, fraction: number) => (gear === 1 ? 4500 + 8000 * fraction : 8200 + 4300 * fraction);
-/** A V6 fires three times a revolution, twice a revolution for each of its two banks: about rpm / 20 Hz. */
+/** Engine revs, rpm, from the gear and how far through it the car is. */
+const revs = (gear: number, fraction: number) => (gear === 1 ? 4500 + 8000 * fraction : 8200 + 4800 * fraction);
+/** A V6 fires three times a revolution (six strokes / 2 revs): rpm / 20 Hz. */
 const firing = (rpm: number) => rpm / 20;
 
 interface Voice {
@@ -52,20 +53,32 @@ interface Voice {
 
 interface Graph {
   master: GainNode;
+  perspective: BiquadFilterNode;
   shift: GainNode;
   engineA: OscillatorNode;
   engineB: OscillatorNode;
   engineC: OscillatorNode;
+  engineD: OscillatorNode;
   engineLowpass: BiquadFilterNode;
   engineGain: GainNode;
   rasp: BiquadFilterNode;
   raspGain: GainNode;
+  turboOsc: OscillatorNode;
+  turboGain: GainNode;
+  mgukOsc: OscillatorNode;
+  mgukGain: GainNode;
+  brakeSquealOsc: OscillatorNode;
+  brakeSquealGain: GainNode;
   wind: BiquadFilterNode;
   windGain: GainNode;
+  spray: BiquadFilterNode;
+  sprayGain: GainNode;
   tyre: BiquadFilterNode;
   tyreGain: GainNode;
   rumble: OscillatorNode;
   rumbleGain: GainNode;
+  scrape: BiquadFilterNode;
+  scrapeGain: GainNode;
   pop: GainNode;
   voices: Voice[];
   sources: AudioScheduledSourceNode[];
@@ -76,6 +89,7 @@ export function createRaceAudio(): RaceAudio {
   let graph: Graph | null = null;
   let on = false;
   let running = true;
+  let exterior = false;
   let gear = 1;
   let previousThrottle = 0;
   let previousGear = 1;
@@ -89,7 +103,6 @@ export function createRaceAudio(): RaceAudio {
   const noiseBuffer = (c: AudioContext) => {
     const buffer = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const data = buffer.getChannelData(0);
-    // a fixed sequence, so the sound is the same every time
     let seed = 12345;
     for (let i = 0; i < data.length; i++) {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -131,53 +144,84 @@ export function createRaceAudio(): RaceAudio {
     };
 
     const master = gain(0);
+    const perspective = filter("lowpass", 6500, 0.5);
     const compressor = c.createDynamicsCompressor();
-    compressor.threshold.value = -16;
-    compressor.ratio.value = 5;
-    master.connect(compressor).connect(c.destination);
+    compressor.threshold.value = -15;
+    compressor.ratio.value = 4.5;
+    master.connect(perspective).connect(compressor).connect(c.destination);
 
-    // the engine: three oscillators through a soft clipper and a filter that opens with the throttle
+    // 1. V6 ICE core: four harmonic orders through asymmetric warm exhaust saturation
     const shape = c.createWaveShaper();
     const curve = new Float32Array(512);
     for (let i = 0; i < curve.length; i++) {
       const x = (i / (curve.length - 1)) * 2 - 1;
-      curve[i] = Math.tanh(x * 2.6) / Math.tanh(2.6);
+      curve[i] = Math.tanh((x + 0.12 * x * x) * 2.8) / Math.tanh(2.8);
     }
     shape.curve = curve;
     const engineA = osc("sawtooth", 300);
     const engineB = osc("square", 600);
     const engineC = osc("sawtooth", 150);
+    const engineD = osc("triangle", 450);
     const mix = gain(1);
-    engineA.connect(gain(0.5)).connect(mix);
-    engineB.connect(gain(0.16)).connect(mix);
+    engineA.connect(gain(0.48)).connect(mix);
+    engineB.connect(gain(0.15)).connect(mix);
     engineC.connect(gain(0.32)).connect(mix);
-    const engineLowpass = filter("lowpass", 1500, 0.9);
+    engineD.connect(gain(0.22)).connect(mix);
+    const engineLowpass = filter("lowpass", 1500, 1.0);
     const engineGain = gain(0);
     const shift = gain(1);
     mix.connect(shape).connect(engineLowpass).connect(engineGain).connect(shift).connect(master);
-    // the rasp of the exhaust
+
+    // Exhaust rasp
     const rasp = filter("bandpass", 2400, 0.9);
     const raspGain = gain(0);
     hiss(0.1).connect(rasp).connect(raspGain).connect(shift);
-    // wind
+
+    // 2. Turbocharger spool whistle (2.2 kHz to 7.2 kHz)
+    const turboOsc = osc("sine", 2400);
+    const turboBand = filter("bandpass", 4200, 2.5);
+    const turboGain = gain(0);
+    turboOsc.connect(turboBand).connect(turboGain).connect(master);
+
+    // 3. MGU-K electric hybrid whine (accelerating deploy + braking regen)
+    const mgukOsc = osc("triangle", 620);
+    const mgukFilter = filter("bandpass", 1400, 1.6);
+    const mgukGain = gain(0);
+    mgukOsc.connect(mgukFilter).connect(mgukGain).connect(master);
+
+    // 4. Carbon-carbon brake squeal under heavy braking
+    const brakeSquealOsc = osc("sine", 4650);
+    const brakeSquealGain = gain(0);
+    brakeSquealOsc.connect(brakeSquealGain).connect(master);
+
+    // 5. Wind, wet spray, tyre scrub, kerb/gravel rumble, exhaust pops
     const wind = filter("lowpass", 400, 0.6);
     const windGain = gain(0);
     hiss(0.7).connect(wind).connect(windGain).connect(master);
-    // tyres at the limit
-    const tyre = filter("bandpass", 1400, 2.2);
+
+    const spray = filter("bandpass", 2100, 0.7);
+    const sprayGain = gain(0);
+    hiss(0.45).connect(spray).connect(sprayGain).connect(master);
+
+    const tyre = filter("bandpass", 1550, 2.6);
     const tyreGain = gain(0);
     hiss(1.3).connect(tyre).connect(tyreGain).connect(master);
-    // the kerbs
+
     const rumble = osc("square", 36);
-    const rumbleFilter = filter("lowpass", 120, 0.8);
+    const rumbleFilter = filter("lowpass", 130, 0.8);
     const rumbleGain = gain(0);
     rumble.connect(rumbleFilter).connect(rumbleGain).connect(master);
-    // the crackle when the throttle is lifted
+
+    // Titanium skid-block floor scrape / spark crackle (high metallic bandpass noise)
+    const scrape = filter("bandpass", 5200, 3.2);
+    const scrapeGain = gain(0);
+    hiss(0.95).connect(scrape).connect(scrapeGain).connect(master);
+
     const popFilter = filter("highpass", 900, 0.7);
     const pop = gain(0);
     hiss(1.7).connect(popFilter).connect(pop).connect(master);
 
-    // the other cars
+    // 6. Opponent Doppler voices
     const voices: Voice[] = [];
     for (let i = 0; i < MAX_VOICES; i++) {
       const a = osc("sawtooth", 300);
@@ -189,20 +233,49 @@ export function createRaceAudio(): RaceAudio {
       const g = gain(0);
       const pan = c.createStereoPanner();
       mixV.connect(lowpass).connect(g).connect(pan).connect(master);
-      // the rush of air as one goes by
       const rush = filter("bandpass", 1100, 0.6);
       const whoosh = gain(0);
       hiss(0.3 + i * 0.17).connect(rush).connect(whoosh).connect(pan);
       voices.push({ gain: g, pan, lowpass, a, b, whoosh });
     }
-    return { master, shift, engineA, engineB, engineC, engineLowpass, engineGain, rasp, raspGain, wind, windGain, tyre, tyreGain, rumble, rumbleGain, pop, voices, sources };
+    return {
+      master,
+      perspective,
+      shift,
+      engineA,
+      engineB,
+      engineC,
+      engineD,
+      engineLowpass,
+      engineGain,
+      rasp,
+      raspGain,
+      turboOsc,
+      turboGain,
+      mgukOsc,
+      mgukGain,
+      brakeSquealOsc,
+      brakeSquealGain,
+      wind,
+      windGain,
+      spray,
+      sprayGain,
+      tyre,
+      tyreGain,
+      rumble,
+      rumbleGain,
+      scrape,
+      scrapeGain,
+      pop,
+      voices,
+      sources,
+    };
   };
 
   const to = (param: AudioParam, value: number, tc = 0.045) => {
     if (ctx) param.setTargetAtTime(value, ctx.currentTime, tc);
   };
 
-  /** Two short tones, as a radio makes before somebody speaks. */
   const chirp = () => {
     if (!ctx || !graph) return;
     const t = ctx.currentTime;
@@ -212,8 +285,8 @@ export function createRaceAudio(): RaceAudio {
     o.frequency.setValueAtTime(1450, t);
     o.frequency.setValueAtTime(1950, t + 0.085);
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.09, t + 0.01);
-    g.gain.setValueAtTime(0.09, t + 0.15);
+    g.gain.linearRampToValueAtTime(0.085, t + 0.01);
+    g.gain.setValueAtTime(0.085, t + 0.15);
     g.gain.linearRampToValueAtTime(0, t + 0.17);
     o.connect(g).connect(graph.master);
     o.start(t);
@@ -230,7 +303,9 @@ export function createRaceAudio(): RaceAudio {
     if (voices.length === 0) return null;
     const english = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
     const rank = (v: SpeechSynthesisVoice) =>
-      (v.lang.toLowerCase().startsWith("en-gb") ? 4 : 0) + (/male|daniel|george|ryan|guy|david|arthur|oliver/i.test(v.name) && !/female/i.test(v.name) ? 3 : 0) + (v.localService ? 1 : 0);
+      (v.lang.toLowerCase().startsWith("en-gb") ? 4 : 0) +
+      (/male|daniel|george|ryan|guy|david|arthur|oliver/i.test(v.name) && !/female/i.test(v.name) ? 3 : 0) +
+      (v.localService ? 1 : 0);
     return english.sort((a, b) => rank(b) - rank(a))[0] ?? null;
   };
 
@@ -240,7 +315,6 @@ export function createRaceAudio(): RaceAudio {
       return;
     }
     const busy = speaking || synth.speaking;
-    // a quiet line is dropped while a louder one is being said; a louder one cuts in
     if (busy && line.priority <= speakingPriority) return;
     if (busy) synth.cancel();
     chirp();
@@ -274,10 +348,10 @@ export function createRaceAudio(): RaceAudio {
     if (!ctx) return;
     const t = ctx.currentTime;
     for (let k = 0; k < count; k++) {
-      const at = t + 0.03 + k * 0.075 + ((k * 37) % 5) * 0.01;
+      const at = t + 0.03 + k * 0.072 + ((k * 37) % 5) * 0.01;
       g.pop.gain.setValueAtTime(0, at);
       g.pop.gain.linearRampToValueAtTime(0.2 - k * 0.025, at + 0.004);
-      g.pop.gain.linearRampToValueAtTime(0, at + 0.03);
+      g.pop.gain.linearRampToValueAtTime(0, at + 0.028);
     }
   };
 
@@ -323,6 +397,9 @@ export function createRaceAudio(): RaceAudio {
         void ctx.suspend();
       }
     },
+    setPerspective(ext) {
+      exterior = ext;
+    },
     reset() {
       spotter.reset();
       silence();
@@ -331,7 +408,6 @@ export function createRaceAudio(): RaceAudio {
     },
     update(race, dt) {
       if (!on || !ctx || !graph || !running) return;
-      // the sound is set up in steps of about 30 per second: plenty for a pitch, and few calls
       sinceUpdate += dt;
       const lines = spotter.step(race, race.events);
       if (lines.length > 0) say(lines[0]);
@@ -340,84 +416,117 @@ export function createRaceAudio(): RaceAudio {
 
       const g = graph;
       const p = race.player;
+      const v = race.vehicle;
       const kmh = p.v * 3.6;
-      gear = gearFor(kmh, gear);
+      gear = v.assists.manualShift ? v.gear : gearFor(kmh, gear);
       const fraction = revFraction(kmh, gear);
-      // on the grid the engine is held up while the lights count, then the car goes
       const lit = race.released ? 0 : race.lights;
-      const rpm = race.released ? revs(gear, fraction) : 5200 + 2800 * (lit / 5) + (lit > 0 ? 0 : 0);
+      const rpm = race.released ? revs(gear, fraction) : 5200 + 2800 * (lit / 5);
       const f = firing(rpm);
       const throttle = race.released ? p.throttle : 0.25 + 0.5 * (lit / 5);
+      const pitLimiting = v.pitPhase === "entering" || v.pitPhase === "exiting";
+      const pitPulse = pitLimiting && Math.floor(race.t * 14) % 2 === 0 ? 0.35 : 1;
 
-      to(g.engineA.frequency, f, 0.03);
-      to(g.engineB.frequency, f * 2.005, 0.03);
-      to(g.engineC.frequency, f * 0.5, 0.03);
-      to(g.engineLowpass.frequency, 650 + 3600 * throttle + 1500 * fraction + 900 * p.boost, 0.05);
-      to(g.engineGain.gain, 0.1 + 0.3 * throttle + 0.06 * fraction, 0.05);
-      to(g.rasp.frequency, 1800 + rpm * 0.25, 0.05);
-      to(g.raspGain.gain, 0.012 + 0.07 * throttle + 0.02 * p.boost, 0.06);
+      // Exterior cameras get a crisper, brighter exhaust presence; cockpit stays slightly enclosed
+      to(g.perspective.frequency, exterior ? 11500 : 5800, 0.12);
 
-      // a change of gear: the power is cut for a moment
+      to(g.engineA.frequency, f, 0.028);
+      to(g.engineB.frequency, f * 2.005, 0.028);
+      to(g.engineC.frequency, f * 0.5, 0.028);
+      to(g.engineD.frequency, f * 1.502, 0.028);
+      to(g.engineLowpass.frequency, (650 + 3800 * throttle + 1600 * fraction + 950 * p.boost) * (exterior ? 1.2 : 1), 0.05);
+      to(g.engineGain.gain, (0.1 + 0.29 * throttle + 0.06 * fraction) * pitPulse, 0.04);
+      to(g.rasp.frequency, 1850 + rpm * 0.27, 0.05);
+      to(g.raspGain.gain, (0.012 + 0.075 * throttle + 0.024 * p.boost) * pitPulse, 0.05);
+
+      // Turbocharger spool whistle
+      const turboFreq = 2100 + v.turbo * 4800 + fraction * 650;
+      to(g.turboOsc.frequency, turboFreq, 0.06);
+      to(g.turboGain.gain, race.released ? 0.008 + v.turbo * 0.048 : 0.006, 0.06);
+
+      // MGU-K electric whine: ascends smoothly with speed on deploy or regen braking
+      const electricLoad = v.ersDeploying ? 1 : v.ersHarvesting ? 0.65 : 0.12 * throttle;
+      to(g.mgukOsc.frequency, 460 + kmh * 7.2, 0.05);
+      to(g.mgukGain.gain, race.released && kmh > 15 ? 0.042 * electricLoad : 0, 0.06);
+
+      // Carbon brake squeal under hard braking
+      const brakeChirp = p.brake > 0.45 && kmh > 55 ? clamp((p.brake - 0.45) * 1.8, 0, 1) * clamp(kmh / 180, 0.3, 1) : 0;
+      to(g.brakeSquealOsc.frequency, 4400 + kmh * 4.5, 0.06);
+      to(g.brakeSquealGain.gain, 0.026 * brakeChirp, 0.05);
+
+      // Gearshift ignition cut & downshift exhaust bark
       if (gear !== previousGear) {
         const t = ctx.currentTime;
         g.shift.gain.cancelScheduledValues(t);
-        g.shift.gain.setValueAtTime(gear > previousGear ? 0.25 : 0.55, t);
-        g.shift.gain.linearRampToValueAtTime(1, t + (gear > previousGear ? 0.1 : 0.07));
-        if (gear < previousGear && kmh > 120) crackle(g, 2);
+        g.shift.gain.setValueAtTime(gear > previousGear ? 0.22 : 0.55, t);
+        g.shift.gain.linearRampToValueAtTime(1, t + (gear > previousGear ? 0.09 : 0.065));
+        if (gear < previousGear && kmh > 110) crackle(g, 2);
         previousGear = gear;
       }
-      // the throttle lifted at speed: the exhaust crackles
-      if (previousThrottle > 0.8 && throttle < 0.15 && kmh > 160) crackle(g, 3 + Math.round(kmh / 120));
+      if (previousThrottle > 0.8 && throttle < 0.15 && kmh > 155) crackle(g, 3 + Math.round(kmh / 120));
       previousThrottle = throttle;
 
-      // the air, the tyres and the road
-      to(g.wind.frequency, 280 + kmh * 9, 0.08);
-      to(g.windGain.gain, 0.015 + 0.3 * (kmh / 330) ** 2, 0.1);
+      // Air, wet rain spray, tyre slip squeal, kerbs & gravel rattle
+      to(g.wind.frequency, 280 + kmh * 9.5, 0.08);
+      to(g.windGain.gain, 0.014 + 0.28 * (kmh / 330) ** 2, 0.1);
+      const wet = v.weather === "rain" ? 1 : 0;
+      to(g.spray.frequency, 1500 + kmh * 6, 0.1);
+      to(g.sprayGain.gain, wet * (0.04 + 0.18 * clamp(kmh / 240, 0, 1)), 0.1);
+
       const curv = race.track.into(p.s, scratch).curv;
       const ratio = (p.v * p.v * Math.abs(curv)) / gripLat(p.v);
-      to(g.tyre.frequency, 1100 + 700 * ratio, 0.08);
-      to(g.tyreGain.gain, 0.28 * clamp((ratio - 0.72) / 0.5, 0, 1) + 0.05 * p.brake * Math.min(1, kmh / 150), 0.07);
-      to(g.rumble.frequency, 26 + kmh * 0.12, 0.1);
-      to(g.rumbleGain.gain, 0.32 * p.kerb, 0.06);
+      const slipPeak = Math.max(clamp((ratio - 0.72) / 0.5, 0, 1), v.lockup, v.wheelspin * 0.8);
+      to(g.tyre.frequency, 1150 + 850 * slipPeak + 350 * v.lockup, 0.07);
+      to(g.tyreGain.gain, (0.3 * slipPeak + 0.05 * p.brake * Math.min(1, kmh / 150)) * (1 - 0.45 * wet), 0.06);
 
-      // the other cars
+      const gravelFactor = v.surface === "gravel" ? 1 : 0;
+      const impactBump = v.impactEnergy > 0.15 ? v.impactEnergy * 0.45 : 0;
+      to(g.rumble.frequency, gravelFactor ? 58 + kmh * 0.2 : impactBump > 0 ? 48 : 26 + kmh * 0.12, 0.06);
+      to(g.rumbleGain.gain, Math.max(0.32 * p.kerb, 0.36 * gravelFactor * clamp(kmh / 90, 0, 1), impactBump), 0.05);
+
+      // Titanium plank scrape & contact spark metallic crackle
+      const scrapeLevel = race.released ? clamp(v.sparks * 0.7 + v.impactEnergy * 0.9, 0, 1) : 0;
+      to(g.scrape.frequency, 4400 + kmh * 9 + v.impactEnergy * 1800, 0.05);
+      to(g.scrapeGain.gain, 0.085 * scrapeLevel, 0.04);
+
+      // Opponent Doppler voices
       for (let i = 0; i < g.voices.length; i++) {
-        const v = g.voices[i];
+        const vc = g.voices[i];
         const c = race.cars[i];
         if (!c || !c.active) {
-          to(v.gain.gain, 0, 0.05);
-          to(v.whoosh.gain, 0, 0.05);
+          to(vc.gain.gain, 0, 0.05);
+          to(vc.whoosh.gain, 0, 0.05);
           continue;
         }
         const across = c.d - p.d;
         const dist = Math.sqrt(c.g * c.g + across * across + 1.2);
-        // the engine's note, shifted as the car approaches or recedes (a little more than physics gives, so it is heard)
         const approach = (c.g > 0 ? 1 : -1) * (p.v - c.v);
         const carKmh = c.v * 3.6;
         const carGear = gearFor(carKmh, 1);
         const base = firing(race.released ? revs(carGear, revFraction(carKmh, carGear)) : 6500);
         const doppler = clamp(SPEED_OF_SOUND / (SPEED_OF_SOUND - approach * 2.4), 0.8, 1.25);
-        to(v.a.frequency, base * doppler, 0.04);
-        to(v.b.frequency, base * 2.004 * doppler, 0.04);
+        to(vc.a.frequency, base * doppler, 0.04);
+        to(vc.b.frequency, base * 2.004 * doppler, 0.04);
         const near = 1 / (1 + (dist / 11) ** 2);
         const level = (race.released ? 0.3 : 0.12) * near * clamp(1 - dist / 220, 0, 1);
-        to(v.gain.gain, level, 0.05);
-        to(v.lowpass.frequency, 450 + 3800 / (1 + dist / 35), 0.06);
-        to(v.pan.pan, clamp(across / 6, -1, 1), 0.04);
-        // the rush as it goes by
+        to(vc.gain.gain, level, 0.05);
+        to(vc.lowpass.frequency, 450 + 3800 / (1 + dist / 35), 0.06);
+        to(vc.pan.pan, clamp(across / 6, -1, 1), 0.04);
         const rel = Math.abs(p.v - c.v);
         const rush = 1 / (1 + (dist / 4.5) ** 2);
-        to(v.whoosh.gain, 0.34 * rush * clamp(rel / 22, 0.1, 1), 0.035);
+        to(vc.whoosh.gain, 0.34 * rush * clamp(rel / 22, 0.1, 1), 0.035);
       }
     },
     dispose() {
       on = false;
       silence();
-      if (graph) for (const s of graph.sources) {
-        try {
-          s.stop();
-        } catch {
-          // already stopped
+      if (graph) {
+        for (const s of graph.sources) {
+          try {
+            s.stop();
+          } catch {
+            // already stopped
+          }
         }
       }
       graph = null;

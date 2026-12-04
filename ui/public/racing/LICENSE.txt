@@ -10,6 +10,31 @@ it is given here because the authors deserve it.
       https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
       The 16k tone-mapped JPEG, reduced to 2048 x 1024.
 
+  sky-sunset.jpg
+      "Belfast Sunset (Pure Sky)" (belfast_sunset_puresky) by Dimitrios Savva, Greg Zaal and Jarod Guest.
+      https://polyhaven.com/a/belfast_sunset_puresky
+      Tone-mapped from the 1k HDRI to 1536 x 768 JPEG for Golden Hour weather mode.
+
+  sky-overcast.jpg
+      "Kloofendal Overcast (Pure Sky)" (kloofendal_overcast_puresky) by Greg Zaal and Jarod Guest.
+      https://polyhaven.com/a/kloofendal_overcast_puresky
+      Tone-mapped from the 1k HDRI to 1536 x 768 JPEG for Wet / Rain weather mode.
+
+  sky-night.jpg
+      "Qwantani Night (Pure Sky)" (qwantani_night_puresky) by Greg Zaal and Jarod Guest.
+      https://polyhaven.com/a/qwantani_night_puresky
+      Tone-mapped from the 1k HDRI to 1536 x 768 JPEG for Floodlit Night mode.
+
+  gravel-diff.jpg, gravel-nor.jpg
+      "Gravel Ground 01" (gravel_ground_01) by Rob Tuytel.
+      https://polyhaven.com/a/gravel_ground_01
+      The 1k diffuse and normal (OpenGL) maps, resized to 512 x 512 JPEG for corner gravel traps.
+
+  concrete-diff.jpg, concrete-nor.jpg
+      "Precast Concrete Wall" (precast_concrete_wall) by Dimitrios Savva.
+      https://polyhaven.com/a/precast_concrete_wall
+      The 1k diffuse and normal (OpenGL) maps, resized to 512 x 512 JPEG for trackside barriers and pit wall.
+
   asphalt-diff.jpg, asphalt-nor.jpg, asphalt-rough.jpg
       "Asphalt Track" (asphalt_track) by Dimitrios Savva.
       https://polyhaven.com/a/asphalt_track

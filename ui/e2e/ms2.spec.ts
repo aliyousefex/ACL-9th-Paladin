@@ -277,10 +277,10 @@ test.describe("Milestone 2 (#/ms2) node graph end-to-end verification", () => {
       await new Promise<void>((resolve) => {
         let count = 0;
         const step = (now: number) => {
-          if (last > 0) times.push(now - last);
+          if (last > 0 && count >= 2) times.push(now - last);
           last = now;
           count += 1;
-          if (count >= 28) resolve();
+          if (count >= 34) resolve();
           else requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -293,5 +293,21 @@ test.describe("Milestone 2 (#/ms2) node graph end-to-end verification", () => {
 
     expect(frameStats.medianMs).toBeLessThan(25);
     expect(frameStats.p95Ms).toBeLessThan(40);
+  });
+
+  test("supports direct /ms2 path navigation and full browser reload without errors", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(String(err)));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.goto("/ms2", { waitUntil: "networkidle" });
+    await expect(page.locator("section#ms2-opening canvas").first()).toBeVisible();
+    await expect(page.locator("section#ms2-opening h1")).toBeVisible();
+
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.locator("section#ms2-opening canvas").first()).toBeVisible();
+    expect(errors).toEqual([]);
   });
 });

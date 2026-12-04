@@ -16,15 +16,21 @@ const HistoryPage = lazy(() => import("./features/history/HistoryPage").then((m)
 const LeaguePage = lazy(() => import("./features/league/LeaguePage").then((m) => ({ default: m.LeaguePage })));
 const GuidePage = lazy(() => import("./features/guide/GuidePage").then((m) => ({ default: m.GuidePage })));
 const ErrorAtlasPage = lazy(() => import("./features/analysis/ErrorAtlasPage").then((m) => ({ default: m.ErrorAtlasPage })));
+const Ms2Page = lazy(() => import("./features/ms2/Ms2Page").then((m) => ({ default: m.Ms2Page })));
 
 export default function App() {
   const location = useLocation();
   useScrollOnNavigate(location);
 
   // Old walkthrough links such as #book keep working and are rewritten to their canonical address.
+  // Also normalize the pathname back to "/" when navigating via hash links away from a direct pathname like /ms2.
   useEffect(() => {
     const id = window.location.hash.replace(/^#/, "");
-    if (id && !id.startsWith("/") && location.path[0] === "method") window.history.replaceState(null, "", `#/method/${id}`);
+    if (id && !id.startsWith("/") && location.path[0] === "method") {
+      window.history.replaceState(null, "", `#/method/${id}`);
+    } else if (window.location.pathname !== "/" && window.location.hash.startsWith("#/")) {
+      window.history.replaceState(null, "", `/${window.location.hash}`);
+    }
   }, [location.key, location.path]);
   const [first, second, third] = location.path;
   const section = first ?? "";
@@ -64,6 +70,9 @@ export default function App() {
     case "guide":
       page = <GuidePage />;
       break;
+    case "ms2":
+      page = <Ms2Page />;
+      break;
     default:
       page = <Home query={location.query} />;
   }
@@ -72,7 +81,7 @@ export default function App() {
   const key = section === "method" ? "method" : location.path.join("/");
 
   return (
-    <Shell section={["race", "race-lab", "analysis", "history", "league", "drivers", "teams", "circuits", "model", "method", "guide"].includes(section) ? section : ""}>
+    <Shell section={["race", "race-lab", "analysis", "history", "league", "drivers", "teams", "circuits", "model", "method", "guide", "ms2"].includes(section) ? section : ""}>
       <Suspense fallback={<div className="pt-32"><LightsLoader label="Loading" /></div>}>
         <div key={key}>{page}</div>
       </Suspense>

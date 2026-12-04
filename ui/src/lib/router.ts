@@ -15,12 +15,27 @@ export interface Location {
 const LEGACY = new Set<string>(SECTIONS.map((section) => section.id));
 
 function read(): string {
-  return window.location.hash;
+  const hash = window.location.hash;
+  if (hash) return hash;
+  const path = window.location.pathname;
+  if (path && path !== "/") return `#${path}${window.location.search}`;
+  return "";
 }
 
 function subscribe(callback: () => void): () => void {
   window.addEventListener("hashchange", callback);
-  return () => window.removeEventListener("hashchange", callback);
+  window.addEventListener("popstate", callback);
+  return () => {
+    window.removeEventListener("hashchange", callback);
+    window.removeEventListener("popstate", callback);
+  };
+}
+
+/** Resolve either a hash route (`#/ms2`) or a direct SPA pathname (`/ms2`) into a Location. */
+export function resolveRoute(hash: string, pathname: string, search = ""): Location {
+  if (hash) return parseHash(hash);
+  if (pathname && pathname !== "/") return parseHash(`#${pathname}${search}`);
+  return parseHash("");
 }
 
 export function parseHash(hash: string): Location {
@@ -36,9 +51,9 @@ export function parseHash(hash: string): Location {
 }
 
 export function useLocation(): Location & { key: string } {
-  const hash = useSyncExternalStore(subscribe, read, () => "");
-  const location = parseHash(hash);
-  return { ...location, key: hash };
+  const raw = useSyncExternalStore(subscribe, read, () => "");
+  const location = parseHash(raw);
+  return { ...location, key: raw };
 }
 
 export function href(path: string, query?: Record<string, string | number | undefined>): string {
@@ -56,7 +71,7 @@ export function navigate(path: string, query?: Record<string, string | number | 
 
 /** Replace the current hash without adding a history entry (used for filters). */
 export function replaceQuery(query: Record<string, string | number | undefined>): void {
-  const { path } = parseHash(window.location.hash);
+  const { path } = resolveRoute(window.location.hash, window.location.pathname, window.location.search);
   const target = href(`/${path.join("/")}`, query);
   window.history.replaceState(null, "", target);
   window.dispatchEvent(new HashChangeEvent("hashchange"));

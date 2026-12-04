@@ -226,53 +226,75 @@ function tyre(r: number, w: number): THREE.BufferGeometry {
 
 function wheelParts(r: number, w: number, side: 1 | -1, ringColour: RGB) {
   const outer = side * (w / 2);
+  const innerX = -side * (w / 2);
   const rubber = normalise(tyre(r, w));
-  // the wheel cover: a closed disc just inside the tyre's shoulder, a recessed ring on it, and a hub nut
-  const cover = new THREE.CylinderGeometry(r * 0.66, r * 0.66, 0.03, 40);
+  // Wheel cover with recessed ring, radial aero spokes so wheel spin reads clearly, and centre lock nut
+  const cover = new THREE.CylinderGeometry(r * 0.66, r * 0.66, 0.03, 36);
   cover.rotateZ(Math.PI / 2);
   cover.translate(outer - side * 0.03, 0, 0);
-  const ringTorus = new THREE.TorusGeometry(r * 0.5, 0.0075, 8, 44);
+  const ringTorus = new THREE.TorusGeometry(r * 0.5, 0.008, 8, 40);
   ringTorus.rotateY(Math.PI / 2);
   ringTorus.translate(outer - side * 0.012, 0, 0);
-  const nut = new THREE.CylinderGeometry(r * 0.11, r * 0.11, 0.07, 6);
+  const nut = new THREE.CylinderGeometry(r * 0.11, r * 0.11, 0.075, 6);
   nut.rotateZ(Math.PI / 2);
   nut.translate(outer + side * 0.006, 0, 0);
-  const inner = new THREE.CylinderGeometry(r * 0.66, r * 0.66, 0.03, 40);
+  const inner = new THREE.CylinderGeometry(r * 0.66, r * 0.66, 0.03, 36);
   inner.rotateZ(Math.PI / 2);
-  inner.translate(-side * (w / 2) + side * 0.06, 0, 0);
-  const metal = mergeGeometries([normalise(cover), normalise(ringTorus), normalise(nut), normalise(inner)], false)!;
-  // the compound marking: a ring on the outer sidewall
-  const ring = new THREE.RingGeometry(r * 0.73, r * 0.82, 40);
-  ring.rotateY(side * Math.PI / 2);
-  ring.translate(outer + side * 0.004, 0, 0);
-  const marker = normalise(ring, ringColour);
-  // the housing: a flared drum behind the inner face with a scoop on top, and cooling vents round the cover
-  const innerX = -side * (w / 2);
-  const drum = new THREE.CylinderGeometry(r * 0.56, r * 0.5, 0.1, 28);
+  inner.translate(innerX + side * 0.06, 0, 0);
+  const metalParts: THREE.BufferGeometry[] = [normalise(cover), normalise(ringTorus), normalise(nut), normalise(inner)];
+  // 5 subtle radial aero fins on both wheel faces so rotation speed is immediately visible
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const fin = new THREE.BoxGeometry(0.014, r * 0.42, 0.022);
+    fin.rotateX(a);
+    fin.translate(outer - side * 0.011, Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34);
+    metalParts.push(normalise(fin));
+    const finIn = new THREE.BoxGeometry(0.014, r * 0.4, 0.022);
+    finIn.rotateX(a);
+    finIn.translate(innerX + side * 0.042, Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34);
+    metalParts.push(normalise(finIn));
+  }
+  const metal = mergeGeometries(metalParts, false)!;
+  // Segmented compound sidewall stripes on BOTH outer and inner sidewalls so wheel spin and compound are unmistakable
+  const markerParts: THREE.BufferGeometry[] = [];
+  for (const arc of [0, Math.PI]) {
+    const outArc = new THREE.RingGeometry(r * 0.72, r * 0.815, 24, 1, arc, Math.PI * 0.72);
+    outArc.rotateY(side * Math.PI / 2);
+    outArc.translate(outer + side * 0.004, 0, 0);
+    markerParts.push(normalise(outArc, ringColour));
+    const inArc = new THREE.RingGeometry(r * 0.72, r * 0.815, 24, 1, arc, Math.PI * 0.72);
+    inArc.rotateY(-side * Math.PI / 2);
+    inArc.translate(innerX - side * 0.004, 0, 0);
+    markerParts.push(normalise(inArc, ringColour));
+  }
+  const marker = mergeGeometries(markerParts, false)!;
+  // Carbon brake-duct housing & scoop on the inside of the wheel (stays non-spinning with upright)
+  const drum = new THREE.CylinderGeometry(r * 0.56, r * 0.5, 0.1, 24);
   drum.rotateZ(Math.PI / 2);
   drum.translate(innerX - side * 0.07, 0, 0);
   const scoop = new THREE.BoxGeometry(0.1, 0.1, 0.17);
   scoop.translate(innerX - side * 0.08, r * 0.56, -r * 0.46);
   const dark: RGB = col("#0d0e11");
-  const parts: THREE.BufferGeometry[] = [normalise(drum, dark), normalise(scoop, dark)];
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const vent = new THREE.BoxGeometry(0.012, r * 0.1, r * 0.045);
-    vent.rotateX(a);
-    vent.translate(outer - side * 0.0135, Math.cos(a) * r * 0.58, Math.sin(a) * r * 0.58);
-    parts.push(normalise(vent, dark));
-  }
-  const duct = mergeGeometries(parts, false)!;
-  return { rubber, metal, marker, duct };
+  const duct = mergeGeometries([normalise(drum, dark), normalise(scoop, dark)], false)!;
+  // Ventilated carbon brake rotor peeking through inner drum & cooling vents (glows orange-red under braking)
+  const rotor = new THREE.CylinderGeometry(r * 0.49, r * 0.49, 0.038, 24);
+  rotor.rotateZ(Math.PI / 2);
+  rotor.translate(innerX - side * 0.018, 0, 0);
+  const disc = normalise(rotor, [1, 1, 1]);
+  return { rubber, metal, marker, duct, disc };
 }
 
 export interface CarGeometry {
   body: THREE.BufferGeometry;
   /** Livery-independent parts. */
   carbon: THREE.BufferGeometry;
+  /** Sculpted 3-bar titanium-carbon Halo (separate mesh so cockpit view can render it sharp above post-FX). */
+  halo: THREE.BufferGeometry;
   rubber: THREE.BufferGeometry;
   metal: THREE.BufferGeometry;
   glow: THREE.BufferGeometry;
+  /** Separate upper rear-wing DRS flap, pivoted at its hinge so it opens dynamically. */
+  drsFlap: THREE.BufferGeometry;
   /** The driver's helmet, white with a dark visor: it takes its colour from its material, so each driver can have their own. */
   helmet?: THREE.BufferGeometry;
 }
@@ -283,6 +305,23 @@ export interface WheelSet {
   marker: THREE.BufferGeometry;
   /** The carbon brake-duct housing on the inside of the wheel. */
   duct: THREE.BufferGeometry;
+  /** Carbon brake disc that glows incandescent orange-red under heavy braking. */
+  disc: THREE.BufferGeometry;
+}
+
+export interface WheelRig {
+  /** Upright group: handles vertical suspension travel and (for front) steering yaw. */
+  upright: THREE.Group;
+  /** Spin group: child of upright, rotates continuously about X with wheel angular speed. */
+  spin: THREE.Group;
+  /** Base Y position for suspension offset. */
+  baseY: number;
+  /** Brake disc mesh (hidden when cold to save draw calls). */
+  discMesh: THREE.Mesh;
+  /** Brake disc material for live thermal glow updates. */
+  brakeMat: THREE.MeshStandardMaterial;
+  /** Compound sidewall ring mesh so tyre swaps update colour cleanly. */
+  markerMat: THREE.MeshStandardMaterial;
 }
 
 const T = (g: THREE.BufferGeometry, x: number, y: number, z: number) => g.clone().translate(x, y, z);
@@ -480,7 +519,7 @@ function helmetGeometry(): THREE.BufferGeometry {
 }
 
 /** Build the geometry of one car in a livery. `frontWheels: false` leaves the front wheels out (the player's are separate, to steer). */
-export function buildCarGeometry(livery: Livery, frontWheels: boolean, withHelmet: boolean): { geo: CarGeometry; frontWheelSets: [WheelSet, WheelSet] } {
+export function buildCarGeometry(livery: Livery, frontWheels: boolean, withHelmet: boolean): { geo: CarGeometry; frontWheelSets: [WheelSet, WheelSet]; rearWheelSets: [WheelSet, WheelSet] } {
   const primary = col(livery.primary);
   const secondary = col(livery.secondary);
   const carbon = col("#0d0e11");
@@ -561,24 +600,31 @@ export function buildCarGeometry(livery: Livery, frontWheels: boolean, withHelme
   // the cockpit opening, dark
   carbonParts.push(normalise(new THREE.SphereGeometry(1, 16, 8).scale(0.17, 0.02, 0.36).translate(0, 0.658, 0.12), dark));
 
-  // ---- halo: a central pillar and two arms sweeping back to the sides of the cockpit
-  const tube = (pts: [number, number, number][], r: number) =>
-    normalise(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 20, r, 8, false));
-  const arm = (s: number) => tube([[0, 1.08, -0.7], [s * 0.1, 1.09, -0.63], [s * 0.22, 1.07, -0.44], [s * 0.31, 0.98, -0.14], [s * 0.345, 0.8, 0.2], [s * 0.34, 0.68, 0.38]], 0.011);
-  metalParts.push(tube([[0, 0.55, -0.95], [0, 0.82, -0.83], [0, 1.08, -0.7]], 0.012), arm(-1), arm(1));
+  // ---- halo: high-resolution sculpted airfoil carbon arms and central fairing (kept as its own mesh for razor-sharp cockpit rendering)
+  const haloParts: THREE.BufferGeometry[] = [];
+  const haloCarbon: RGB = col("#242830");
+  const haloTube = (pts: [number, number, number][], r: number) =>
+    normalise(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 40, r, 24, false), haloCarbon);
+  const haloArm = (s: number) =>
+    haloTube([[0, 1.07, -0.7], [s * 0.11, 1.08, -0.62], [s * 0.23, 1.06, -0.43], [s * 0.315, 0.97, -0.14], [s * 0.35, 0.8, 0.2], [s * 0.34, 0.68, 0.38]], 0.022);
+  haloParts.push(haloTube([[0, 0.55, -0.95], [0, 0.82, -0.83], [0, 1.07, -0.7]], 0.019), haloArm(-1), haloArm(1));
   {
-    // the pillar's carbon fairing: long fore and aft, narrow across, leaning back like the pillar itself
+    // central titanium-core carbon aerodynamic fairing
     const base = new THREE.Vector3(0, 0.57, -0.94);
     const top = new THREE.Vector3(0, 1.06, -0.71);
     const len = base.distanceTo(top);
-    const fairing = new THREE.CapsuleGeometry(0.019, len - 0.038, 4, 10);
-    fairing.scale(0.78, 1, 1.9);
+    const fairing = new THREE.CapsuleGeometry(0.022, len - 0.044, 8, 20);
+    fairing.scale(0.8, 1, 1.9);
     fairing.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(base).normalize()));
     const mid = base.clone().add(top).multiplyScalar(0.5);
     fairing.translate(mid.x, mid.y, mid.z);
-    carbonParts.push(normalise(fairing, carbon));
-    // the rear mounts where each arm meets the monocoque
-    for (const sd of [-1, 1]) carbonParts.push(normalise(box(0.05, 0.06, 0.1, sd * 0.34, 0.66, 0.4), carbon));
+    haloParts.push(normalise(fairing, haloCarbon));
+    // rear mounts and foam headrest collar around driver cockpit
+    for (const sd of [-1, 1]) {
+      carbonParts.push(normalise(box(0.06, 0.07, 0.12, sd * 0.34, 0.66, 0.4), carbon));
+      carbonParts.push(normalise(box(0.055, 0.11, 0.44, sd * 0.22, 0.72, 0.16), dark));
+    }
+    carbonParts.push(normalise(box(0.36, 0.14, 0.14, 0, 0.74, 0.36), dark));
   }
 
   // ---- mirrors on faired stalks, with glass
@@ -613,16 +659,17 @@ export function buildCarGeometry(livery: Livery, frontWheels: boolean, withHelme
     carbonParts.push(normalise(strut(new THREE.Vector3(s * 0.07, 0.22, -2.3), new THREE.Vector3(s * 0.07, 0.11, -2.72), 0.03, 0.012), carbon));
   }
 
-  // ---- rear wing: a main plane, a DRS flap held a little open, louvred end plates, twin pylons, beam wing, diffuser with strakes
+  // ---- rear wing: main plane, separate animated DRS flap, louvred end plates, twin pylons, beam wing, diffuser with strakes
   carbonParts.push(
     normalise(box(0.98, 0.02, 0.34, 0, 0.9, 2.33, -0.08), carbon),
-    normalise(box(0.98, 0.016, 0.23, 0, 0.985, 2.44, -0.38), carbon),
-    normalise(box(0.98, 0.008, 0.04, 0, 0.918, 2.5), carbon),
+    normalise(box(0.98, 0.012, 0.05, 0, 0.92, 2.5), secondary),
     normalise(box(0.86, 0.014, 0.2, 0, 0.52, 2.42, -0.05), carbon),
     normalise(box(0.86, 0.014, 0.16, 0, 0.585, 2.47, -0.15), carbon),
     normalise(box(0.96, 0.016, 0.74, 0, 0.17, 2.2, -0.28), carbon),
     normalise(box(0.3, 0.15, 0.4, 0, 0.42, 2.34), carbon),
   );
+  // DRS flap built in local coordinates around its upper trailing hinge (0, 1.03, 2.52) so rotating X opens the slot cleanly
+  const drsFlap = normalise(box(0.96, 0.02, 0.23, 0, -0.03, -0.085, -0.44), secondary);
   for (const x of [-0.04, 0.04]) carbonParts.push(normalise(box(0.022, 0.4, 0.15, x, 0.7, 2.2), carbon));
   for (const x of [-0.31, -0.14, 0.14, 0.31]) carbonParts.push(normalise(box(0.01, 0.11, 0.7, x, 0.19, 2.2, -0.28), carbon));
   for (const s of [-1, 1]) {
@@ -652,18 +699,20 @@ export function buildCarGeometry(livery: Livery, frontWheels: boolean, withHelme
     for (const [a, b] of arms) carbonParts.push(normalise(strut(a, b, 0.042, 0.012), carbon));
   }
 
-  // ---- wheels
+  // ---- wheels (built separately for independent spin, steering, suspension travel & brake glow)
   const ringColour = col(livery.ring);
   const frontSets = [wheelParts(FRONT.r, FRONT.w, -1, ringColour), wheelParts(FRONT.r, FRONT.w, 1, ringColour)] as [WheelSet, WheelSet];
-  const rearSets = [wheelParts(REAR.r, REAR.w, -1, ringColour), wheelParts(REAR.r, REAR.w, 1, ringColour)];
-  rearSets.forEach((w, i) => {
-    const x = i === 0 ? -REAR.x : REAR.x;
-    carbonParts.push(T(w.duct, x, REAR.r, REAR_AXLE));
-    rubberParts.push(T(w.rubber, x, REAR.r, REAR_AXLE));
-    metalParts.push(T(w.metal, x, REAR.r, REAR_AXLE));
-    bodyParts.push(T(w.marker, x, REAR.r, REAR_AXLE));
-  });
+  const rearSets = [wheelParts(REAR.r, REAR.w, -1, ringColour), wheelParts(REAR.r, REAR.w, 1, ringColour)] as [WheelSet, WheelSet];
+  // keep dummy minimal triangle if rubber/metal arrays are empty so mergeGeometries stays valid
   if (frontWheels) {
+    // static fallback parts only if explicitly requested with merged wheels
+    rearSets.forEach((w, i) => {
+      const x = i === 0 ? -REAR.x : REAR.x;
+      carbonParts.push(T(w.duct, x, REAR.r, REAR_AXLE));
+      rubberParts.push(T(w.rubber, x, REAR.r, REAR_AXLE));
+      metalParts.push(T(w.metal, x, REAR.r, REAR_AXLE));
+      bodyParts.push(T(w.marker, x, REAR.r, REAR_AXLE));
+    });
     frontSets.forEach((w, i) => {
       const x = i === 0 ? -FRONT.x : FRONT.x;
       carbonParts.push(T(w.duct, x, FRONT.r, FRONT_AXLE));
@@ -671,38 +720,50 @@ export function buildCarGeometry(livery: Livery, frontWheels: boolean, withHelme
       metalParts.push(T(w.metal, x, FRONT.r, FRONT_AXLE));
       bodyParts.push(T(w.marker, x, FRONT.r, FRONT_AXLE));
     });
+  } else {
+    // Minimal hidden placeholder triangles inside chassis floor when all 4 wheels are mounted via WheelRig
+    rubberParts.push(normalise(box(0.01, 0.01, 0.01, 0, 0.12, 0), dark));
+    metalParts.push(normalise(box(0.01, 0.01, 0.01, 0, 0.12, 0), col("#8f949b")));
   }
 
-  const glow = normalise(box(0.1, 0.07, 0.012, 0, 0.56, 2.575), col("#ff2a1c"));
+  const glow = normalise(box(0.11, 0.075, 0.016, 0, 0.56, 2.578), col("#ff2a1c"));
   return {
     geo: {
       body: mergeGeometries(bodyParts, false)!,
       carbon: mergeGeometries(carbonParts, false)!,
+      halo: mergeGeometries(haloParts, false)!,
       rubber: mergeGeometries(rubberParts, false)!,
       metal: mergeGeometries(metalParts, false)!,
       glow,
+      drsFlap,
       helmet: withHelmet ? helmetGeometry() : undefined,
     },
     frontWheelSets: frontSets,
+    rearWheelSets: rearSets,
   };
 }
 
 /** Where the front wheels' centres are, for the player's steering. */
 export const FRONT_WHEEL = { x: FRONT.x, y: FRONT.r, z: FRONT_AXLE };
 
-/** A twill carbon weave, one tile, drawn in code. */
+/** A high-resolution 2x2 twill carbon weave, one seamless tile, drawn in code for sharp cockpit close-ups. */
 function weaveTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const tow = 16;
   const c = document.createElement("canvas");
-  c.width = c.height = 64;
+  c.width = c.height = S;
   const g = c.getContext("2d")!;
-  const img = g.createImageData(64, 64);
-  for (let y = 0; y < 64; y++) {
-    for (let x = 0; x < 64; x++) {
-      // a 2x2 twill: each tow is 4 px, and over-and-under steps along the diagonal
-      const warp = (Math.floor(x / 4) + Math.floor(y / 4)) % 4 < 2;
-      const across = warp ? Math.sin((((x % 4) + 0.5) / 4) * Math.PI) : Math.sin((((y % 4) + 0.5) / 4) * Math.PI);
-      const v = Math.round(255 * (0.3 + 0.7 * across * (warp ? 1 : 0.78)));
-      const i = (y * 64 + x) * 4;
+  const img = g.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      // 2x2 twill: each carbon tow is 16 px wide with smooth woven sheen and dark seam edge
+      const warp = (Math.floor(x / tow) + Math.floor(y / tow)) % 4 < 2;
+      const u = warp ? ((x % tow) + 0.5) / tow : ((y % tow) + 0.5) / tow;
+      const along = warp ? ((y % (tow * 2)) + 0.5) / (tow * 2) : ((x % (tow * 2)) + 0.5) / (tow * 2);
+      const across = Math.sin(u * Math.PI);
+      const crest = 0.82 + 0.18 * Math.sin(along * Math.PI);
+      const v = Math.round(255 * (0.28 + 0.72 * across * crest * (warp ? 1 : 0.76)));
+      const i = (y * S + x) * 4;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
       img.data[i + 3] = 255;
     }
@@ -710,7 +771,10 @@ function weaveTexture(): THREE.CanvasTexture {
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.anisotropy = 16;
   return t;
 }
 
@@ -736,9 +800,9 @@ function withCarbon<T extends THREE.MeshStandardMaterial>(material: T, strength:
         {
           vec3 an = pow(abs(normalize(vObjNor)), vec3(4.0));
           an /= (an.x + an.y + an.z);
-          float w = texture2D(uWeave, vObjPos.zy * 30.0).r * an.x + texture2D(uWeave, vObjPos.xz * 30.0).r * an.y + texture2D(uWeave, vObjPos.xy * 30.0).r * an.z;
-          float dark = 1.0 - smoothstep(0.015, 0.1, dot(diffuseColor.rgb, vec3(0.3333)));
-          diffuseColor.rgb *= mix(1.0, (0.35 + 1.5 * w), dark * ${strength.toFixed(2)});
+          float w = texture2D(uWeave, vObjPos.zy * 22.0).r * an.x + texture2D(uWeave, vObjPos.xz * 22.0).r * an.y + texture2D(uWeave, vObjPos.xy * 22.0).r * an.z;
+          float dark = 1.0 - smoothstep(0.015, 0.14, dot(diffuseColor.rgb, vec3(0.3333)));
+          diffuseColor.rgb *= mix(1.0, (0.42 + 1.35 * w), dark * ${strength.toFixed(2)});
         }`,
       );
   };
@@ -748,6 +812,7 @@ function withCarbon<T extends THREE.MeshStandardMaterial>(material: T, strength:
 export interface CarMaterials {
   body: THREE.MeshStandardMaterial;
   carbon: THREE.MeshStandardMaterial;
+  halo: THREE.MeshPhysicalMaterial;
   rubber: THREE.MeshStandardMaterial;
   metal: THREE.MeshStandardMaterial;
   glow: THREE.MeshBasicMaterial;
@@ -778,6 +843,7 @@ export function carMaterials(): CarMaterials {
   return {
     body: withCarbon(new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.12, roughness: 0.38, clearcoat: 0.75, clearcoatRoughness: 0.12 }), 0.8),
     carbon: withCarbon(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.4 }), 1),
+    halo: withCarbon(new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.36, roughness: 0.28, clearcoat: 0.72, clearcoatRoughness: 0.1, envMapIntensity: 1.25 }), 0.9),
     rubber: new THREE.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.95, metalness: 0, envMapIntensity: 0.35 }),
     metal: new THREE.MeshStandardMaterial({ color: 0x8f949b, roughness: 0.4, metalness: 0.85 }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
@@ -787,20 +853,36 @@ export function carMaterials(): CarMaterials {
 export interface BuiltCar {
   group: THREE.Group;
   body: THREE.Mesh;
+  /** Separate sculpted Halo mesh (reparented to crisp MSAA foreground pass in cockpit view). */
+  haloMesh: THREE.Mesh;
+  /** Animated upper rear-wing DRS flap (rotate X to open). */
+  drsFlap: THREE.Mesh;
+  /** Rear ERS harvest / rain light material (HDR emissive for bloom). */
+  rainLightMat: THREE.MeshStandardMaterial;
   /** The wheels that turn with the steering, when the car was built with separate front wheels. */
   frontWheels: THREE.Group[];
+  /** All 4 animated wheel rigs [FL, FR, RL, RR] when mounted dynamically. */
+  wheels: WheelRig[];
 }
 
-/** One car as a group of five meshes. The geometry may be shared between cars of the same livery. */
+/** One car as a group of meshes, including an animated DRS flap, crisp Halo, and HDR rear rain light. */
 export function assembleCar(geo: CarGeometry, mats: CarMaterials, shadow: boolean): BuiltCar {
   const group = new THREE.Group();
+  const rainLightMat = new THREE.MeshStandardMaterial({
+    color: 0x4a0605,
+    emissive: 0xff1e14,
+    emissiveIntensity: 1.5,
+    roughness: 0.25,
+  });
   const meshes: [THREE.BufferGeometry, THREE.Material, boolean][] = [
     [geo.body, mats.body, true],
     [geo.carbon, mats.carbon, true],
-    [geo.rubber, mats.rubber, true],
-    [geo.metal, mats.metal, true],
-    [geo.glow, mats.glow, false],
+    [geo.glow, rainLightMat, false],
   ];
+  // Only include static rubber/metal meshes when built with merged wheels (skip dummy placeholders to save 14 draw calls)
+  if (geo.rubber.attributes.position.count > 48) meshes.push([geo.rubber, mats.rubber, false]);
+  if (geo.metal.attributes.position.count > 48) meshes.push([geo.metal, mats.metal, false]);
+
   let body!: THREE.Mesh;
   for (const [g, m, casts] of meshes) {
     const mesh = new THREE.Mesh(g, m);
@@ -809,7 +891,72 @@ export function assembleCar(geo: CarGeometry, mats: CarMaterials, shadow: boolea
     group.add(mesh);
     if (m === mats.body) body = mesh;
   }
-  return { group, body, frontWheels: [] };
+  const haloMesh = new THREE.Mesh(geo.halo, mats.halo);
+  haloMesh.castShadow = false;
+  haloMesh.receiveShadow = false;
+  group.add(haloMesh);
+
+  const drsFlap = new THREE.Mesh(geo.drsFlap, mats.carbon);
+  drsFlap.position.set(0, 1.03, 2.52);
+  drsFlap.castShadow = false;
+  group.add(drsFlap);
+  return { group, body, haloMesh, drsFlap, rainLightMat, frontWheels: [], wheels: [] };
+}
+
+/** Build all 4 animated wheel rigs [FL, FR, RL, RR] with suspension upright, spinning wheel/tyre, compound ring, and glowing carbon brake rotor. */
+export function buildWheelRigs(
+  frontSets: [WheelSet, WheelSet],
+  rearSets: [WheelSet, WheelSet],
+  mats: CarMaterials,
+  ringHex: string,
+  _shadow: boolean,
+  includeDuct = true,
+): WheelRig[] {
+  const specs: { set: WheelSet; x: number; y: number; z: number }[] = [
+    { set: frontSets[0], x: -FRONT.x, y: FRONT.r, z: FRONT_AXLE },
+    { set: frontSets[1], x: FRONT.x, y: FRONT.r, z: FRONT_AXLE },
+    { set: rearSets[0], x: -REAR.x, y: REAR.r, z: REAR_AXLE },
+    { set: rearSets[1], x: REAR.x, y: REAR.r, z: REAR_AXLE },
+  ];
+  return specs.map(({ set, x, y, z }) => {
+    const upright = new THREE.Group();
+    upright.position.set(x, y, z);
+
+    // Non-spinning brake duct housing (mounted on player car for close-up detail; skipped on distant opponents to cut 24 draw calls)
+    if (includeDuct) {
+      const ductMesh = new THREE.Mesh(set.duct, mats.carbon);
+      ductMesh.castShadow = false;
+      upright.add(ductMesh);
+    }
+
+    const brakeMat = new THREE.MeshStandardMaterial({
+      color: 0x222327,
+      emissive: 0xff3c08,
+      emissiveIntensity: 0,
+      roughness: 0.45,
+      metalness: 0.5,
+    });
+    const discMesh = new THREE.Mesh(set.disc, brakeMat);
+    discMesh.visible = false; // toggled on only while glowing under braking
+    upright.add(discMesh);
+
+    // Spinning tyre, rim cover, radial aero fins & compound sidewall stripes
+    const spin = new THREE.Group();
+    const rubberMesh = new THREE.Mesh(set.rubber, mats.rubber);
+    rubberMesh.castShadow = false; // chassis + ground AO blob provide the tyre shadow footprint cleanly without 28 extra shadow draws
+    const metalMesh = new THREE.Mesh(set.metal, mats.metal);
+    metalMesh.castShadow = false;
+    const markerMat = new THREE.MeshStandardMaterial({
+      color: ringHex,
+      roughness: 0.55,
+      metalness: 0.05,
+    });
+    const markerMesh = new THREE.Mesh(set.marker, markerMat);
+    spin.add(rubberMesh, metalMesh, markerMesh);
+    upright.add(spin);
+
+    return { upright, spin, baseY: y, discMesh, brakeMat, markerMat };
+  });
 }
 
 /** Sidewall markings: the compound and size, in the way they are printed on a tyre. The words are generic, not a maker's. */
@@ -950,6 +1097,16 @@ function suitTexture(): THREE.CanvasTexture {
   return t;
 }
 
+export interface WheelTelemetry {
+  ers?: number;
+  drs?: boolean;
+  drsAvailable?: boolean;
+  compoundShort?: string;
+  compoundColour?: string;
+  tyreTemp?: number;
+  pit?: boolean;
+}
+
 export interface SteeringWheel {
   group: THREE.Group;
   /** The part that turns with the steering. */
@@ -957,7 +1114,7 @@ export interface SteeringWheel {
   /** Turn the wheel (radians): the hands go with it and the forearms follow them. */
   steer(angle: number): void;
   /** Redraw the display and the shift lights. */
-  draw(gear: number, kmh: number, rev: number, position: number, lap: number): void;
+  draw(gear: number, kmh: number, rev: number, position: number, lap: number, extra?: WheelTelemetry): void;
   dispose(): void;
 }
 
@@ -1014,8 +1171,17 @@ export function buildSteeringWheel(): SteeringWheel {
     handGeos.push(g);
     return g;
   };
-  /** A finger: a tube that follows the grip round from the knuckle (angle 0 is towards the driver), ending in a rounded tip. */
-  const finger = (hand: THREE.Group, sd: number, y: number, from: number, to: number, r0: number, r1: number, thick: number) => {
+  /** Clean geometry attributes (position, normal, uv) so all glove sub-parts merge into 1 single draw call per hand. */
+  const cleanGlove = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
+    const out = g.index ? g.toNonIndexed() : g;
+    if (!out.attributes.normal) out.computeVertexNormals();
+    for (const k of Object.keys(out.attributes)) {
+      if (k !== "position" && k !== "normal" && k !== "uv") out.deleteAttribute(k);
+    }
+    return out;
+  };
+  /** A finger: a tube that follows the grip round from the knuckle, ending in a rounded tip. */
+  const finger = (parts: THREE.BufferGeometry[], sd: number, y: number, from: number, to: number, r0: number, r1: number, thick: number) => {
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i <= 8; i++) {
       const t = i / 8;
@@ -1023,23 +1189,24 @@ export function buildSteeringWheel(): SteeringWheel {
       const r = r0 + (r1 - r0) * t;
       pts.push(new THREE.Vector3(-sd * Math.sin(ang) * r, y - t * 0.002, Math.cos(ang) * r));
     }
-    const tube = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 22, thick, 12, false)), gloveMat);
-    const tip = new THREE.Mesh(keep(new THREE.SphereGeometry(thick, 14, 10)), gloveMat);
-    tip.position.copy(pts[pts.length - 1]);
-    const knuckle = new THREE.Mesh(keep(new THREE.SphereGeometry(thick * 1.18, 14, 10)), gloveMat);
-    knuckle.position.copy(pts[0]);
-    hand.add(tube, tip, knuckle);
+    const tubeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, thick, 10, false);
+    const tipGeo = new THREE.SphereGeometry(thick, 10, 8);
+    tipGeo.translate(pts[pts.length - 1].x, pts[pts.length - 1].y, pts[pts.length - 1].z);
+    const knuckleGeo = new THREE.SphereGeometry(thick * 1.18, 10, 8);
+    knuckleGeo.translate(pts[0].x, pts[0].y, pts[0].z);
+    parts.push(cleanGlove(tubeGeo), cleanGlove(tipGeo), cleanGlove(knuckleGeo));
   };
   for (const sd of [-1, 1]) {
     const hand = new THREE.Group();
     const gx = sd * (W / 2 + 0.03);
+    const gloveParts: THREE.BufferGeometry[] = [];
     // the closed fist under the fingers, so there is skin between them and no gap down to the grip
-    const fist = new THREE.Mesh(keep(new THREE.CapsuleGeometry(0.04, 0.062, 6, 16)), gloveMat);
-    fist.position.set(0, 0, 0.014);
-    hand.add(fist);
+    const fistGeo = new THREE.CapsuleGeometry(0.04, 0.062, 6, 14);
+    fistGeo.translate(0, 0, 0.014);
+    gloveParts.push(cleanGlove(fistGeo));
     // four fingers stacked along the grip, longest in the middle, each curling round its front
     for (const [y, to, thick] of [[0.034, 80, 0.0114], [0.0125, 88, 0.0117], [-0.0085, 84, 0.011], [-0.0285, 70, 0.0099]] as const) {
-      finger(hand, sd, y, -32, to, 0.041, 0.035, thick);
+      finger(gloveParts, sd, y, -32, to, 0.041, 0.035, thick);
     }
     // the back of the hand: a flat, rounded plate from the knuckles towards the wrist
     const knuckles = new THREE.Vector3(sd * 0.0215, 0, 0.0345);
@@ -1047,15 +1214,19 @@ export function buildSteeringWheel(): SteeringWheel {
     const along = wristRel.clone().sub(knuckles).normalize();
     const width = new THREE.Vector3(0, 1, 0).addScaledVector(along, -along.y).normalize();
     const thickAxis = new THREE.Vector3().crossVectors(along, width).normalize();
-    const plate = new THREE.Mesh(keep(new THREE.SphereGeometry(1, 24, 16).scale(0.043, 0.0155, 0.05)), gloveMat);
-    plate.applyMatrix4(new THREE.Matrix4().makeBasis(width, thickAxis, along).setPosition(knuckles.clone().addScaledVector(along, 0.04)));
-    hand.add(plate);
+    const plateGeo = new THREE.SphereGeometry(1, 18, 12).scale(0.043, 0.0155, 0.05);
+    plateGeo.applyMatrix4(new THREE.Matrix4().makeBasis(width, thickAxis, along).setPosition(knuckles.clone().addScaledVector(along, 0.04)));
+    gloveParts.push(cleanGlove(plateGeo));
     // the thumb: along the front of the grip and over its top, two joints in one curve
     const thumbPts = [new THREE.Vector3(sd * 0.047, 0.026, 0.068), new THREE.Vector3(sd * 0.03, 0.05, 0.056), new THREE.Vector3(sd * 0.006, 0.062, 0.043), new THREE.Vector3(-sd * 0.014, 0.06, 0.034)];
-    const thumb = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(thumbPts), 18, 0.0118, 12, false)), gloveMat);
-    const thumbTip = new THREE.Mesh(keep(new THREE.SphereGeometry(0.0118, 14, 10)), gloveMat);
-    thumbTip.position.copy(thumbPts[3]);
-    hand.add(thumb, thumbTip);
+    const thumbGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(thumbPts), 14, 0.0118, 10, false);
+    const thumbTipGeo = new THREE.SphereGeometry(0.0118, 10, 8);
+    thumbTipGeo.translate(thumbPts[3].x, thumbPts[3].y, thumbPts[3].z);
+    gloveParts.push(cleanGlove(thumbGeo), cleanGlove(thumbTipGeo));
+    // merge all 16 glove pieces into 1 single draw call per hand (-30 draw calls in cockpit view!)
+    const mergedHand = keep(mergeGeometries(gloveParts, false)!);
+    for (const p of gloveParts) p.dispose();
+    hand.add(new THREE.Mesh(mergedHand, gloveMat));
     // the knuckle guard: a red padded bar across the knuckles, as on a racing glove
     const guard = new THREE.Mesh(keep(new THREE.CapsuleGeometry(0.0068, 0.082, 4, 10)), guardMat);
     guard.position.set(sd * 0.0275, 0.003, 0.0445);
@@ -1094,14 +1265,18 @@ export function buildSteeringWheel(): SteeringWheel {
   };
   steer(0);
 
-  // the face: shift lights, a display and the buttons, drawn on a canvas
+  // the face: shift lights, crisp display and buttons on a 512x266 canvas (supersampled >1.5x over
+  // its on-screen footprint at 1.5x DPR, with zero mipmap rebuilds and minimal GPU texture upload cost).
   const faceCanvas = document.createElement("canvas");
   faceCanvas.width = 512;
   faceCanvas.height = 266;
   const g = faceCanvas.getContext("2d")!;
   const tex = new THREE.CanvasTexture(faceCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 2;
   const faceMat = new THREE.MeshBasicMaterial({ map: tex });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.01, H - 0.008), faceMat);
   face.position.z = 0.0215;
@@ -1109,10 +1284,15 @@ export function buildSteeringWheel(): SteeringWheel {
 
   const leds = ["#34d27a", "#34d27a", "#34d27a", "#34d27a", "#34d27a", "#ff3b2f", "#ff3b2f", "#ff3b2f", "#ff3b2f", "#ff3b2f", "#4da3ff", "#4da3ff", "#4da3ff", "#4da3ff", "#4da3ff"];
   let lastKey = "";
-  const draw = (gear: number, kmh: number, rev: number, position: number, lap: number) => {
+  const draw = (gear: number, kmh: number, rev: number, position: number, lap: number, extra?: WheelTelemetry) => {
     const lit = Math.floor(rev * 15.99);
     const flash = rev > 0.985 && Math.floor(performance.now() / 90) % 2 === 0;
-    const key = `${gear}|${Math.round(kmh)}|${lit}|${flash}|${position}|${lap}`;
+    const ersPct = Math.round((extra?.ers ?? 0.92) * 100);
+    const drsState = extra?.drs ? 2 : extra?.drsAvailable ? 1 : 0;
+    const comp = extra?.compoundShort ?? "M";
+    const temp = Math.round(extra?.tyreTemp ?? 88);
+    const pit = extra?.pit ? 1 : 0;
+    const key = `${gear}|${Math.round(kmh)}|${lit}|${flash}|${position}|${lap}|${ersPct}|${drsState}|${comp}|${temp}|${pit}`;
     if (key === lastKey) return;
     lastKey = key;
     g.fillStyle = "#0e0f12";
@@ -1128,24 +1308,47 @@ export function buildSteeringWheel(): SteeringWheel {
     }
     // display
     g.fillStyle = "#050607";
-    g.fillRect(118, 64, 276, 150);
-    g.strokeStyle = "#2b2f36";
+    g.fillRect(114, 58, 284, 168);
+    g.strokeStyle = pit ? "#ffb020" : drsState === 2 ? "#3ddc84" : "#2b2f36";
     g.lineWidth = 3;
-    g.strokeRect(118, 64, 276, 150);
+    g.strokeRect(114, 58, 284, 168);
     g.fillStyle = "#f4f4f2";
     g.textAlign = "center";
     g.textBaseline = "alphabetic";
-    g.font = "700 118px 'Barlow Condensed', 'Arial Narrow', sans-serif";
-    g.fillText(String(gear), 256, 176);
-    g.font = "600 30px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+    g.font = "700 108px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+    g.fillText(String(gear), 256, 166);
+    g.font = "600 28px 'Barlow Condensed', 'Arial Narrow', sans-serif";
     g.fillStyle = "#c5cad1";
-    g.fillText(`${Math.round(kmh)}`, 256, 208);
+    g.fillText(`${Math.round(kmh)}`, 256, 196);
     g.textAlign = "left";
     g.fillStyle = "#98a0ab";
-    g.font = "600 24px 'Barlow Condensed', 'Arial Narrow', sans-serif";
-    g.fillText(`P${position}`, 128, 94);
+    g.font = "600 22px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+    g.fillText(`P${position}`, 124, 86);
+    // tyre compound dot + temp bottom-left
+    g.fillStyle = extra?.compoundColour ?? "#f0b323";
+    g.beginPath();
+    g.arc(132, 188, 7, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#c5cad1";
+    g.font = "600 18px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+    g.fillText(`${comp} ${temp}C`, 144, 194);
     g.textAlign = "right";
-    g.fillText(`L${lap}`, 384, 94);
+    g.fillStyle = "#98a0ab";
+    g.font = "600 22px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+    g.fillText(`L${lap}`, 388, 86);
+    // DRS or PIT badge top-right
+    if (pit) {
+      g.fillStyle = "#ffb020";
+      g.fillText("PIT", 388, 194);
+    } else if (drsState > 0) {
+      g.fillStyle = drsState === 2 ? "#3ddc84" : "#c5cad1";
+      g.fillText("DRS", 388, 194);
+    }
+    // ERS battery bar along bottom of wheel display
+    g.fillStyle = "#1c2028";
+    g.fillRect(124, 206, 264, 10);
+    g.fillStyle = ersPct < 15 ? "#e10600" : "#3ddc84";
+    g.fillRect(124, 206, Math.round(2.64 * ersPct), 10);
     // buttons and rotaries
     const dots: [number, number, string][] = [[56, 112, "#e10600"], [56, 164, "#f0b323"], [56, 216, "#4da3ff"], [456, 112, "#34d27a"], [456, 164, "#f4f4f2"], [456, 216, "#e10600"], [88, 238, "#6b727d"], [424, 238, "#6b727d"]];
     for (const [x, y, c] of dots) {

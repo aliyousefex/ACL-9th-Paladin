@@ -22,6 +22,7 @@ vercel.json
 # Personal evaluation study material
 reports/milestone_1_evaluation_qa.pdf
 scripts/build_evaluation_qa.py
+ms3ali.md
 
 # Editor and operating-system files
 .vscode/
