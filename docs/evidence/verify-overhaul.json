@@ -1,18 +1,18 @@
 {
-  "timestamp": "2026-12-04T15:04:19.927Z",
+  "timestamp": "2026-12-04T16:17:27.656Z",
   "consoleErrors": [],
   "cockpitResolutions": [
     {
       "width": 1280,
       "height": 720,
       "dpr": 1.5,
-      "speedKmh": 198.2
+      "speedKmh": 197.8
     },
     {
       "width": 1920,
       "height": 1080,
       "dpr": 1.5,
-      "speedKmh": 212.2
+      "speedKmh": 210.1
     }
   ],
   "weatherChecks": [
@@ -35,57 +35,57 @@
   "circuitSwitches": [
     {
       "id": "monza",
-      "switchMs": 2461,
+      "switchMs": 1998,
       "circuitId": "monza",
-      "geoms": 167,
+      "geoms": 162,
       "textures": 70,
-      "draws": 256,
+      "draws": 231,
       "finite": true
     },
     {
       "id": "spa",
-      "switchMs": 2422,
+      "switchMs": 1936,
       "circuitId": "spa",
-      "geoms": 133,
+      "geoms": 128,
       "textures": 71,
-      "draws": 220,
+      "draws": 195,
       "finite": true
     },
     {
       "id": "suzuka",
-      "switchMs": 2989,
+      "switchMs": 2392,
       "circuitId": "suzuka",
-      "geoms": 146,
+      "geoms": 141,
       "textures": 75,
-      "draws": 255,
+      "draws": 209,
       "finite": true
     },
     {
       "id": "monaco",
-      "switchMs": 2225,
+      "switchMs": 1768,
       "circuitId": "monaco",
-      "geoms": 136,
+      "geoms": 131,
       "textures": 76,
-      "draws": 243,
+      "draws": 197,
       "finite": true
     },
     {
       "id": "silverstone",
-      "switchMs": 2283,
+      "switchMs": 2097,
       "circuitId": "silverstone",
-      "geoms": 178,
+      "geoms": 173,
       "textures": 79,
-      "draws": 288,
+      "draws": 258,
       "finite": true
     }
   ],
   "stress": {
     "cpu4xChase": {
-      "frames": 20,
-      "fps": 7.1,
-      "meanMs": 139.88,
-      "p95Ms": 183.4,
-      "relDistJerkM": 0.015
+      "frames": 29,
+      "fps": 9.8,
+      "meanMs": 102.21,
+      "p95Ms": 216.5,
+      "relDistJerkM": 0.0098
     },
     "resizeOk": true
   },

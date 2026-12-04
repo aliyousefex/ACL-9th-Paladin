@@ -1254,8 +1254,12 @@ export async function buildWorld(opts: WorldOptions): Promise<World> {
       return applyConditions("dry", "day", 0);
     },
     setLiveWetness(wetness, lineDryness) {
-      groundUniforms.uWetness.value = wetness;
-      groundUniforms.uLineDry.value = lineDryness;
+      if (Math.abs(groundUniforms.uWetness.value - wetness) > 1e-4) {
+        groundUniforms.uWetness.value = wetness;
+      }
+      if (Math.abs(groundUniforms.uLineDry.value - lineDryness) > 1e-4) {
+        groundUniforms.uLineDry.value = lineDryness;
+      }
     },
     setFlag(flag, timeSec) {
       const blink = Math.floor(timeSec * 5) % 2 === 0;

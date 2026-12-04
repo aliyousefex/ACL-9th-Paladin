@@ -76,10 +76,11 @@ Each major root cause verified in `docs/00-audit.md` was isolated and resolved i
    - *Root cause*: `buildSteeringWheel()` created a `1024x532` `CanvasTexture` with `generateMipmaps = true` updated every ~66 ms whenever speed changed by 1 km/h, triggering 15 full 2.2 MB `gl.texImage2D` + `gl.generateMipmap` GPU rebuilds per second in cockpit view, plus recursive `updateMatrixWorld(true)` in the foreground pass.
    - *Fix*: Right-sized the LCD canvas to `512x266` (still > 1.5x supersampled over its screen footprint at 1.5x DPR), set `generateMipmaps = false` with `LinearFilter`, paced updates to 140 ms in cockpit (320 ms exterior), and switched to non-recursive `updateMatrixWorld(false)`.
    - *Measured effect*: `cockpit` jumped from **55.0 FPS (19 drops, 29.9 FPS 1% low)** to **60.0 FPS (0 drops, 58.8 FPS 1% low, 0.13 ms std-dev)**.
-5. **Zero-allocation HUD/minimap pools, unified `rAF` clock, Gamepad API, and FPS cap (`scene.ts`, `timing.ts`, `RacingHero.tsx`)**:
+5. **Zero-allocation HUD/minimap pools, unified `rAF` clock, Gamepad API, FPS cap, and opponent draw-call batching (`scene.ts`, `cars.ts`, `world.ts`, `timing.ts`, `RacingHero.tsx`)**:
    - Replaced per-emit object allocations in `buildMinimap()` and `buildTower()` with pre-allocated object pools (32 markers, 6 tower rows).
    - Seeded `last = 0` on `play()` so `frame(now)` uses a single monotonic `rAF` clock with zero `performance.now()` skew.
    - Added `stepFixedAccumulator()` with 50 ms clamp and clean tab-resume reset (> 150 ms), optional FPS cap (`VSync`, `60 cap`, `30 cap`), standard Gamepad API polling with deadzone/curve right before the fixed step, and a live SVG frame-time sparkline + p95/1%-low/input-latency readout in the `F` HUD.
+   - Merged opponent spinning wheel rubber + metallic rim meshes via vertex colors (`cars.ts`), merged opponent Halo + carbon chassis, skipped secondary opponent carbon shadow passes, downsized distant opponent livery atlases to 512 px on `auto`/`medium`, and guarded `setLiveWetness` uniform writes: cutting draw calls by **19% to 24%** (`cockpit: 215 -> 174`, `tcam: 196 -> 164`, `chase: 264 -> 201`, `tv: 217 -> 174`), hitting **0 dropped frames**, **0 long tasks**, and **58.3 to 59.2 FPS 1% lows across all 5 cameras** (`inPageMedianMs = 25.8 ms`, `p95 = 34.0 ms`).
 
 ## 3. Stress Tests and Memory Stability (`verify-overhaul.json`)
 

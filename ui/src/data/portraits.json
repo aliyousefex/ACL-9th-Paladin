@@ -1,4 +1,16 @@
 {
+ "aitken": {
+  "file": "aitken.webp",
+  "width": 480,
+  "height": 540,
+  "title": "Jack Aitken",
+  "author": "Steffen Prößdorf",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:2024-04-27_Motorsport,_DTM,_Oschersleben_STP_2025_(cropped).jpg",
+  "image": "2024-04-27_Motorsport,_DTM,_Oschersleben_STP_2025_(cropped).jpg",
+  "small": "aitken-320.webp"
+ },
  "albon": {
   "file": "albon.webp",
   "width": 480,
@@ -23,6 +35,30 @@
   "image": "Alonso-68_(24710447098).jpg",
   "small": "alonso-320.webp"
  },
+ "bandini": {
+  "file": "bandini.webp",
+  "width": 480,
+  "height": 678,
+  "title": "Lorenzo Bandini",
+  "author": "Lothar Spurzem",
+  "licence": "CC BY-SA 2.0 de",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0/de/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Bandini1966cropped.jpg",
+  "image": "Bandini1966cropped.jpg",
+  "small": "bandini-320.webp"
+ },
+ "barrichello": {
+  "file": "barrichello.webp",
+  "width": 480,
+  "height": 591,
+  "title": "Rubens Barrichello",
+  "author": "TV Brasil Central AO VIVO",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Rubinho.jpg",
+  "image": "Rubinho.jpg",
+  "small": "barrichello-320.webp"
+ },
  "bearman": {
   "file": "bearman.webp",
   "width": 480,
@@ -34,6 +70,18 @@
   "source": "https://commons.wikimedia.org/wiki/File:2025_Japan_GP_-_Haas_-_Oliver_Bearman_-_Thursday_(cropped).jpg",
   "image": "2025_Japan_GP_-_Haas_-_Oliver_Bearman_-_Thursday_(cropped).jpg",
   "small": "bearman-320.webp"
+ },
+ "bianchi": {
+  "file": "bianchi.webp",
+  "width": 480,
+  "height": 682,
+  "title": "Jules Bianchi",
+  "author": "Henry Mineur",
+  "licence": "CC BY-SA 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Jules_Bianchi_2012-1.JPG",
+  "image": "Jules_Bianchi_2012-1.JPG",
+  "small": "bianchi-320.webp"
  },
  "bottas": {
   "file": "bottas.webp",
@@ -47,6 +95,42 @@
   "image": "Valtteri_Bottas_at_the_2026_Adelaide_Motorsport_Festival_(028A7556).jpg",
   "small": "bottas-320.webp"
  },
+ "brendon_hartley": {
+  "file": "brendon_hartley.webp",
+  "width": 480,
+  "height": 720,
+  "title": "Brendon Hartley",
+  "author": "Yu Chu Chin",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Brendon_Hartley_at_the_2025_Adelaide_Grand_Final_-_01.jpg",
+  "image": "Brendon_Hartley_at_the_2025_Adelaide_Grand_Final_-_01.jpg",
+  "small": "brendon_hartley-320.webp"
+ },
+ "button": {
+  "file": "button.webp",
+  "width": 480,
+  "height": 672,
+  "title": "Jenson Button",
+  "author": "Asalover2004",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Token2049_JensonButton_08102026.jpg",
+  "image": "Token2049_JensonButton_08102026.jpg",
+  "small": "button-320.webp"
+ },
+ "chilton": {
+  "file": "chilton.webp",
+  "width": 480,
+  "height": 666,
+  "title": "Max Chilton",
+  "author": "Tambeau212",
+  "licence": "CC BY-SA 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Max_Chilton_2.jpg",
+  "image": "Max_Chilton_2.jpg",
+  "small": "chilton-320.webp"
+ },
  "colapinto": {
   "file": "colapinto.webp",
   "width": 480,
@@ -58,6 +142,30 @@
   "source": "https://commons.wikimedia.org/wiki/File:Franco_Colapinto_at_the_Melbourne_Walk_during_the_2026_Australian_Grand_Prix_(028A8698)_cropped.jpg",
   "image": "Franco_Colapinto_at_the_Melbourne_Walk_during_the_2026_Australian_Grand_Prix_(028A8698)_cropped.jpg",
   "small": "colapinto-320.webp"
+ },
+ "coulthard": {
+  "file": "coulthard.webp",
+  "width": 480,
+  "height": 720,
+  "title": "David Coulthard",
+  "author": "Yu Chu Chin",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:David_Coulthard_at_the_2025_Adelaide_Grand_Final_Parade_-_12.jpg",
+  "image": "David_Coulthard_at_the_2025_Adelaide_Grand_Final_Parade_-_12.jpg",
+  "small": "coulthard-320.webp"
+ },
+ "de_vries": {
+  "file": "de_vries.webp",
+  "width": 480,
+  "height": 632,
+  "title": "Nyck de Vries",
+  "author": "NickeldimeC",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:TGR_Nyck_de_Vries_240908.jpg",
+  "image": "TGR_Nyck_de_Vries_240908.jpg",
+  "small": "de_vries-320.webp"
  },
  "doohan": {
   "file": "doohan.webp",
@@ -71,6 +179,18 @@
   "image": "Jack_Doohan_2023.jpg",
   "small": "doohan-320.webp"
  },
+ "ericsson": {
+  "file": "ericsson.webp",
+  "width": 480,
+  "height": 688,
+  "title": "Marcus Ericsson",
+  "author": "Frankie Fouganthin",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Marcus_Ericsson_in_2023.jpg",
+  "image": "Marcus_Ericsson_in_2023.jpg",
+  "small": "ericsson-320.webp"
+ },
  "gasly": {
   "file": "gasly.webp",
   "width": 480,
@@ -82,6 +202,54 @@
   "source": "https://commons.wikimedia.org/wiki/File:Pierre_Gasly_2017_Malaysia.jpg",
   "image": "Pierre_Gasly_2017_Malaysia.jpg",
   "small": "gasly-320.webp"
+ },
+ "giovinazzi": {
+  "file": "giovinazzi.webp",
+  "width": 480,
+  "height": 560,
+  "title": "Antonio Giovinazzi",
+  "author": "Martin Lee from London, UK",
+  "licence": "CC BY-SA 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Antonio_Giovinazzi_-_Ferrari_499P_-_Hybrid_during_the_pitwalk_at_the_2023_Le_Mans_(53468237574).jpg",
+  "image": "Antonio_Giovinazzi_-_Ferrari_499P_-_Hybrid_during_the_pitwalk_at_the_2023_Le_Mans_(53468237574).jpg",
+  "small": "giovinazzi-320.webp"
+ },
+ "grosjean": {
+  "file": "grosjean.webp",
+  "width": 480,
+  "height": 553,
+  "title": "Romain Grosjean",
+  "author": "City of Detroit",
+  "licence": "Public domain",
+  "licenceUrl": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Grosjean_at_2024_Chevrolet_Detroit_Grand_Prix.jpg",
+  "image": "Grosjean_at_2024_Chevrolet_Detroit_Grand_Prix.jpg",
+  "small": "grosjean-320.webp"
+ },
+ "gutierrez": {
+  "file": "gutierrez.webp",
+  "width": 480,
+  "height": 620,
+  "title": "Esteban Gutiérrez",
+  "author": "Shmj582",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Esteban_Guti%C3%A9rrez_en_el_Gran_Premio_de_Italia_2019_(cropped).jpg",
+  "image": "Esteban_Gutiérrez_en_el_Gran_Premio_de_Italia_2019_(cropped).jpg",
+  "small": "gutierrez-320.webp"
+ },
+ "hakkinen": {
+  "file": "hakkinen.webp",
+  "width": 480,
+  "height": 721,
+  "title": "Mika Häkkinen",
+  "author": "Sven Mandel",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Mika_H%C3%A4kkinen_Champions_for_Charity_2016-07-27.jpg",
+  "image": "Mika_Häkkinen_Champions_for_Charity_2016-07-27.jpg",
+  "small": "hakkinen-320.webp"
  },
  "hamilton": {
   "file": "hamilton.webp",
@@ -95,6 +263,18 @@
   "image": "Prime_Minister_Keir_Starmer_meets_Sir_Lewis_Hamilton_(54566928382)_(cropped).jpg",
   "small": "hamilton-320.webp"
  },
+ "haryanto": {
+  "file": "haryanto.webp",
+  "width": 480,
+  "height": 720,
+  "title": "Rio Haryanto",
+  "author": "Edward Thomas",
+  "licence": "CC BY-SA 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Rio_Haryanto_2016_paddock.jpg",
+  "image": "Rio_Haryanto_2016_paddock.jpg",
+  "small": "haryanto-320.webp"
+ },
  "hulkenberg": {
   "file": "hulkenberg.webp",
   "width": 480,
@@ -106,6 +286,90 @@
   "source": "https://commons.wikimedia.org/wiki/File:2019_Formula_One_tests_Barcelona,_Hulkenberg_(40287128313).jpg",
   "image": "2019_Formula_One_tests_Barcelona,_Hulkenberg_(40287128313).jpg",
   "small": "hulkenberg-320.webp"
+ },
+ "irvine": {
+  "file": "irvine.webp",
+  "width": 480,
+  "height": 617,
+  "title": "Eddie Irvine",
+  "author": "Original:  Martin Lee from London, UK / Derivative work:  Danyele",
+  "licence": "CC BY-SA 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Eddie_Irvine_on_the_podium_at_the_1994_Le_Mans_(cropped).jpg",
+  "image": "Eddie_Irvine_on_the_podium_at_the_1994_Le_Mans_(cropped).jpg",
+  "small": "irvine-320.webp"
+ },
+ "jolyon_palmer": {
+  "file": "jolyon_palmer.webp",
+  "width": 480,
+  "height": 720,
+  "title": "Jolyon Palmer",
+  "author": "Morio",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Jolyon_Palmer_2016_Malaysia.jpg",
+  "image": "Jolyon_Palmer_2016_Malaysia.jpg",
+  "small": "jolyon_palmer-320.webp"
+ },
+ "keke_rosberg": {
+  "file": "keke_rosberg.webp",
+  "width": 480,
+  "height": 724,
+  "title": "Keke Rosberg",
+  "author": "Hans van Dijk for Anefo \n\nMinor restoration by Adam Cuerden: No need to credit me.",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Anefo_932-2378_Keke_Rosberg,_Zandvoort,_03-07-1982_-_Restoration.jpg",
+  "image": "Anefo_932-2378_Keke_Rosberg,_Zandvoort,_03-07-1982_-_Restoration.jpg",
+  "small": "keke_rosberg-320.webp"
+ },
+ "kevin_magnussen": {
+  "file": "kevin_magnussen.webp",
+  "width": 480,
+  "height": 742,
+  "title": "Kevin Magnussen",
+  "author": "Marc Alvarado",
+  "licence": "CC BY-SA 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Kevin_Magnussen,_2019_Formula_One_Tests_Barcelona_(cropped).jpg",
+  "image": "Kevin_Magnussen,_2019_Formula_One_Tests_Barcelona_(cropped).jpg",
+  "small": "kevin_magnussen-320.webp"
+ },
+ "kobayashi": {
+  "file": "kobayashi.webp",
+  "width": 480,
+  "height": 720,
+  "title": "Kamui Kobayashi",
+  "author": "Morio",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Kamui_Kobayashi_2024_WEC_Fuji_2.jpg",
+  "image": "Kamui_Kobayashi_2024_WEC_Fuji_2.jpg",
+  "small": "kobayashi-320.webp"
+ },
+ "kubica": {
+  "file": "kubica.webp",
+  "width": 480,
+  "height": 765,
+  "title": "Robert Kubica",
+  "author": "bonebeast",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Robert_Kubica_at_Monza_2023.jpg",
+  "image": "Robert_Kubica_at_Monza_2023.jpg",
+  "small": "kubica-320.webp"
+ },
+ "kvyat": {
+  "file": "kvyat.webp",
+  "width": 480,
+  "height": 708,
+  "title": "Daniil Kvyat",
+  "author": "Morio",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Daniil_Kvyat_2024_Suzuka_A2RL_(cropped).jpg",
+  "image": "Daniil_Kvyat_2024_Suzuka_A2RL_(cropped).jpg",
+  "small": "kvyat-320.webp"
  },
  "latifi": {
   "file": "latifi.webp",
@@ -143,17 +407,137 @@
   "image": "Charles_Leclerc_at_the_2026_Cannes_Film_Festival_(cropped).jpg",
   "small": "leclerc-320.webp"
  },
- "kevin_magnussen": {
-  "file": "kevin_magnussen.webp",
+ "lotterer": {
+  "file": "lotterer.webp",
   "width": 480,
-  "height": 742,
-  "title": "Kevin Magnussen",
-  "author": "Marc Alvarado",
-  "licence": "CC BY-SA 2.0",
-  "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
-  "source": "https://commons.wikimedia.org/wiki/File:Kevin_Magnussen,_2019_Formula_One_Tests_Barcelona_(cropped).jpg",
-  "image": "Kevin_Magnussen,_2019_Formula_One_Tests_Barcelona_(cropped).jpg",
-  "small": "kevin_magnussen-320.webp"
+  "height": 720,
+  "title": "André Lotterer",
+  "author": "Morio",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Andre_Lotterer_2024_WEC_Fuji_2.jpg",
+  "image": "Andre_Lotterer_2024_WEC_Fuji_2.jpg",
+  "small": "lotterer-320.webp"
+ },
+ "maldonado": {
+  "file": "maldonado.webp",
+  "width": 480,
+  "height": 723,
+  "title": "Pastor Maldonado",
+  "author": "Morio",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Pastor_Maldonado_2015_Malaysia.jpg",
+  "image": "Pastor_Maldonado_2015_Malaysia.jpg",
+  "small": "maldonado-320.webp"
+ },
+ "mass": {
+  "file": "mass.webp",
+  "width": 480,
+  "height": 724,
+  "title": "Jochen Mass",
+  "author": "Hans van Dijk for Anefo \n\n/ neg. stroken, 1945-1989, 2.24.01.05, item number 932-2376",
+  "licence": "CC BY-SA 3.0 nl",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/nl/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Mass_at_1982_Dutch_Grand_Prix.jpg",
+  "image": "Mass_at_1982_Dutch_Grand_Prix.jpg",
+  "small": "mass-320.webp"
+ },
+ "massa": {
+  "file": "massa.webp",
+  "width": 480,
+  "height": 626,
+  "title": "Felipe Massa",
+  "author": "TV Brasil Central AO VIVO",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Felipe_Massa.jpg",
+  "image": "Felipe_Massa.jpg",
+  "small": "massa-320.webp"
+ },
+ "max_verstappen": {
+  "file": "max_verstappen.webp",
+  "width": 480,
+  "height": 634,
+  "title": "Max Verstappen",
+  "author": "Steffen Prößdorf",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:2024-08-25_Motorsport,_Formel_1,_Gro%C3%9Fer_Preis_der_Niederlande_2024_STP_3973_by_Stepro_(medium_crop).jpg",
+  "image": "2024-08-25_Motorsport,_Formel_1,_Großer_Preis_der_Niederlande_2024_STP_3973_by_Stepro_(medium_crop).jpg",
+  "small": "max_verstappen-320.webp"
+ },
+ "mazepin": {
+  "file": "mazepin.webp",
+  "width": 480,
+  "height": 624,
+  "title": "Nikita Mazepin",
+  "author": "Somanyhorsesru журнал",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%D0%9D%D0%B8%D0%BA%D0%B8%D1%82%D0%B0_%D0%9C%D0%B0%D0%B7%D0%B5%D0%BF%D0%B8%D0%BD_-_%D0%B8%D0%BD%D1%82%D0%B5%D1%80%D0%B2%D1%8C%D1%8E_-_2019,_02.jpg",
+  "image": "Никита_Мазепин_-_интервью_-_2019,_02.jpg",
+  "small": "mazepin-320.webp"
+ },
+ "merhi": {
+  "file": "merhi.webp",
+  "width": 480,
+  "height": 640,
+  "title": "Roberto Merhi",
+  "author": "Thfeeder",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Merhi_Sepang_25.jpg",
+  "image": "Merhi_Sepang_25.jpg",
+  "small": "merhi-320.webp"
+ },
+ "michael_schumacher": {
+  "file": "michael_schumacher.webp",
+  "width": 480,
+  "height": 657,
+  "title": "Michael Schumacher",
+  "author": "Original:  Aécio Neves – Wellington Pedro/Imprensa MG / Derivative work:  F1fans, FMSky",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Michael_Schumacher,_September_2005.jpg",
+  "image": "Michael_Schumacher,_September_2005.jpg",
+  "small": "michael_schumacher-320.webp"
+ },
+ "mick_schumacher": {
+  "file": "mick_schumacher.webp",
+  "width": 480,
+  "height": 720,
+  "title": "Mick Schumacher",
+  "author": "Morio",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Mick_Schumacher_2024_WEC_Fuji.jpg",
+  "image": "Mick_Schumacher_2024_WEC_Fuji.jpg",
+  "small": "mick_schumacher-320.webp"
+ },
+ "moss": {
+  "file": "moss.webp",
+  "width": 480,
+  "height": 648,
+  "title": "Stirling Moss",
+  "author": "SAS Scandinavian Airlines",
+  "licence": "Public domain",
+  "licenceUrl": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Stirling_Moss.jpg",
+  "image": "Stirling_Moss.jpg",
+  "small": "moss-320.webp"
+ },
+ "nasr": {
+  "file": "nasr.webp",
+  "width": 480,
+  "height": 640,
+  "title": "Felipe Nasr",
+  "author": "Agência Brasil Fotografias",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Piloto_Felipe_Nasr_fala_%C3%A0_imprensa_ap%C3%B3s_encontro_com_Temer_(28412246304)_(cropped).jpg",
+  "image": "Piloto_Felipe_Nasr_fala_à_imprensa_após_encontro_com_Temer_(28412246304)_(cropped).jpg",
+  "small": "nasr-320.webp"
  },
  "norris": {
   "file": "norris.webp",
@@ -179,18 +563,6 @@
   "image": "Esteban_Ocon_2024_Suzuka_(cropped).jpg",
   "small": "ocon-320.webp"
  },
- "piastri": {
-  "file": "piastri.webp",
-  "width": 480,
-  "height": 640,
-  "title": "Oscar Piastri",
-  "author": "Liauzh",
-  "licence": "CC BY 4.0",
-  "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
-  "source": "https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Oscar_Piastri_(cropped)_(cropped).jpg",
-  "image": "2026_Chinese_GP_-_Oscar_Piastri_(cropped)_(cropped).jpg",
-  "small": "piastri-320.webp"
- },
  "perez": {
   "file": "perez.webp",
   "width": 480,
@@ -203,6 +575,78 @@
   "image": "Sergio_Pérez_2019_(cropped).jpg",
   "small": "perez-320.webp"
  },
+ "phil_hill": {
+  "file": "phil_hill.webp",
+  "width": 480,
+  "height": 745,
+  "title": "Phil Hill",
+  "author": "Stuart Seeger from College Station, Texas, USA",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Phil_Hill_1991_USA_(cropped).jpg",
+  "image": "Phil_Hill_1991_USA_(cropped).jpg",
+  "small": "phil_hill-320.webp"
+ },
+ "piastri": {
+  "file": "piastri.webp",
+  "width": 480,
+  "height": 640,
+  "title": "Oscar Piastri",
+  "author": "Liauzh",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Oscar_Piastri_(cropped)_(cropped).jpg",
+  "image": "2026_Chinese_GP_-_Oscar_Piastri_(cropped)_(cropped).jpg",
+  "small": "piastri-320.webp"
+ },
+ "pietro_fittipaldi": {
+  "file": "pietro_fittipaldi.webp",
+  "width": 480,
+  "height": 640,
+  "title": "Pietro Fittipaldi",
+  "author": "Stock Car",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Pietro_Fittipaldi_Stock_Car_2021.png",
+  "image": "Pietro_Fittipaldi_Stock_Car_2021.png",
+  "small": "pietro_fittipaldi-320.webp"
+ },
+ "prost": {
+  "file": "prost.webp",
+  "width": 480,
+  "height": 600,
+  "title": "Alain Prost",
+  "author": "Thesupermat",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Festival_automobile_international_2015_-_Photocall_-_065_(cropped3).jpg",
+  "image": "Festival_automobile_international_2015_-_Photocall_-_065_(cropped3).jpg",
+  "small": "prost-320.webp"
+ },
+ "raikkonen": {
+  "file": "raikkonen.webp",
+  "width": 480,
+  "height": 611,
+  "title": "Kimi Räikkönen",
+  "author": "XaviYuahanda",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:F12019_Schloss_Gabelhofen_(22)_(cropped).jpg",
+  "image": "F12019_Schloss_Gabelhofen_(22)_(cropped).jpg",
+  "small": "raikkonen-320.webp"
+ },
+ "resta": {
+  "file": "resta.webp",
+  "width": 480,
+  "height": 640,
+  "title": "Paul di Resta",
+  "author": "United Autosports",
+  "licence": "CC BY-SA 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Paul_di_Resta_2022_(cropped).jpg",
+  "image": "Paul_di_Resta_2022_(cropped).jpg",
+  "small": "resta-320.webp"
+ },
  "ricciardo": {
   "file": "ricciardo.webp",
   "width": 480,
@@ -214,6 +658,30 @@
   "source": "https://commons.wikimedia.org/wiki/File:Daniel_Ricciardo_January_2024.jpg",
   "image": "Daniel_Ricciardo_January_2024.jpg",
   "small": "ricciardo-320.webp"
+ },
+ "rosberg": {
+  "file": "rosberg.webp",
+  "width": 480,
+  "height": 720,
+  "title": "Nico Rosberg",
+  "author": "Joaquin.ignacio.mc",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Nico_Rosberg_obtuvo_el_segundo_lugar.jpg",
+  "image": "Nico_Rosberg_obtuvo_el_segundo_lugar.jpg",
+  "small": "rosberg-320.webp"
+ },
+ "rossi": {
+  "file": "rossi.webp",
+  "width": 480,
+  "height": 640,
+  "title": "Alexander Rossi (racing driver)",
+  "author": "NASA/Joel Kowsky",
+  "licence": "Public domain",
+  "licenceUrl": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Alexander_Rossi_2026_(cropped).jpg",
+  "image": "Alexander_Rossi_2026_(cropped).jpg",
+  "small": "rossi-320.webp"
  },
  "russell": {
   "file": "russell.webp",
@@ -251,17 +719,53 @@
   "image": "Logan_Sargeant_NYC_(cropped).jpg",
   "small": "sargeant-320.webp"
  },
- "mick_schumacher": {
-  "file": "mick_schumacher.webp",
+ "scheckter": {
+  "file": "scheckter.webp",
   "width": 480,
-  "height": 720,
-  "title": "Mick Schumacher",
-  "author": "Morio",
+  "height": 684,
+  "title": "Jody Scheckter",
+  "author": "PH1 John Lucas, U.S. Navy",
+  "licence": "Public domain",
+  "licenceUrl": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Jody_Scheckter_during_the_1979_Monaco_Grand_Prix.jpg",
+  "image": "Jody_Scheckter_during_the_1979_Monaco_Grand_Prix.jpg",
+  "small": "scheckter-320.webp"
+ },
+ "senna": {
+  "file": "senna.webp",
+  "width": 480,
+  "height": 611,
+  "title": "Ayrton Senna",
+  "author": "File:Ayrton Senna 2.jpg: Instituto Ayrton Senna\nderivative work: F1fans",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Ayrton_Senna_Pesawat_RC_Cropped.jpg",
+  "image": "Ayrton_Senna_Pesawat_RC_Cropped.jpg",
+  "small": "senna-320.webp"
+ },
+ "stevens": {
+  "file": "stevens.webp",
+  "width": 480,
+  "height": 582,
+  "title": "Will Stevens",
+  "author": "ThumperGT",
   "licence": "CC BY-SA 4.0",
   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-  "source": "https://commons.wikimedia.org/wiki/File:Mick_Schumacher_2024_WEC_Fuji.jpg",
-  "image": "Mick_Schumacher_2024_WEC_Fuji.jpg",
-  "small": "mick_schumacher-320.webp"
+  "source": "https://commons.wikimedia.org/wiki/File:Will_Stevens_2017.jpg",
+  "image": "Will_Stevens_2017.jpg",
+  "small": "stevens-320.webp"
+ },
+ "stewart": {
+  "file": "stewart.webp",
+  "width": 480,
+  "height": 722,
+  "title": "Jackie Stewart",
+  "author": "David Merrett from Daventry, England",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Jackie_Stewart_at_the_2014_WEC_Silverstone_round.jpg",
+  "image": "Jackie_Stewart_at_the_2014_WEC_Silverstone_round.jpg",
+  "small": "stewart-320.webp"
  },
  "stroll": {
   "file": "stroll.webp",
@@ -275,6 +779,18 @@
   "image": "2025_Japan_GP_-_Aston_Martin_-_Lance_Stroll_-_Fanzone_Stage_(cropped).jpg",
   "small": "stroll-320.webp"
  },
+ "sutil": {
+  "file": "sutil.webp",
+  "width": 480,
+  "height": 584,
+  "title": "Adrian Sutil",
+  "author": "Nic Redhead",
+  "licence": "CC BY-SA 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Adrian_Sutil.jpg",
+  "image": "Adrian_Sutil.jpg",
+  "small": "sutil-320.webp"
+ },
  "tsunoda": {
   "file": "tsunoda.webp",
   "width": 480,
@@ -287,17 +803,29 @@
   "image": "Yuki_Tsunoda_at_the_Melbourne_Walk_during_the_2026_Australian_Grand_Prix_(028A8096).jpg",
   "small": "tsunoda-320.webp"
  },
- "max_verstappen": {
-  "file": "max_verstappen.webp",
+ "vandoorne": {
+  "file": "vandoorne.webp",
   "width": 480,
-  "height": 634,
-  "title": "Max Verstappen",
+  "height": 566,
+  "title": "Stoffel Vandoorne",
   "author": "Steffen Prößdorf",
   "licence": "CC BY-SA 4.0",
   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-  "source": "https://commons.wikimedia.org/wiki/File:2024-08-25_Motorsport,_Formel_1,_Gro%C3%9Fer_Preis_der_Niederlande_2024_STP_3973_by_Stepro_(medium_crop).jpg",
-  "image": "2024-08-25_Motorsport,_Formel_1,_Großer_Preis_der_Niederlande_2024_STP_3973_by_Stepro_(medium_crop).jpg",
-  "small": "max_verstappen-320.webp"
+  "source": "https://commons.wikimedia.org/wiki/File:2023-04-23_Motorsport,_ABB_FIA_Formula_E_World_Championship,_Berlin_E-Prix_2023_1DX_1774_by_Stepro_(cropped).jpg",
+  "image": "2023-04-23_Motorsport,_ABB_FIA_Formula_E_World_Championship,_Berlin_E-Prix_2023_1DX_1774_by_Stepro_(cropped).jpg",
+  "small": "vandoorne-320.webp"
+ },
+ "vergne": {
+  "file": "vergne.webp",
+  "width": 480,
+  "height": 720,
+  "title": "Jean-Éric Vergne",
+  "author": "Morio",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Jean-Eric_Vergne_2024_WEC_Fuji.jpg",
+  "image": "Jean-Eric_Vergne_2024_WEC_Fuji.jpg",
+  "small": "vergne-320.webp"
  },
  "vettel": {
   "file": "vettel.webp",
@@ -311,6 +839,18 @@
   "image": "Sebastian_Vettel_at_the_2026_Italian_Grand_Prix.jpg",
   "small": "vettel-320.webp"
  },
+ "wehrlein": {
+  "file": "wehrlein.webp",
+  "width": 480,
+  "height": 480,
+  "title": "Pascal Wehrlein",
+  "author": "Steffen Prößdorf",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:2024-05-10_Motorsport,_ABB_FIA_Formula_E_World_Championship,_Berlin_E-Prix_2024_STP_2554_by_Stepro.jpg",
+  "image": "2024-05-10_Motorsport,_ABB_FIA_Formula_E_World_Championship,_Berlin_E-Prix_2024_STP_2554_by_Stepro.jpg",
+  "small": "wehrlein-320.webp"
+ },
  "zhou": {
   "file": "zhou.webp",
   "width": 480,
@@ -322,17 +862,5 @@
   "source": "https://commons.wikimedia.org/wiki/File:Zhou_Guanyu_at_the_Melbourne_Walk_during_the_2026_Australian_Grand_Prix_(028A7999).jpg",
   "image": "Zhou_Guanyu_at_the_Melbourne_Walk_during_the_2026_Australian_Grand_Prix_(028A7999).jpg",
   "small": "zhou-320.webp"
- },
- "de_vries": {
-  "file": "de_vries.webp",
-  "width": 480,
-  "height": 632,
-  "title": "Nyck de Vries",
-  "author": "NickeldimeC",
-  "licence": "CC BY-SA 4.0",
-  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-  "source": "https://commons.wikimedia.org/wiki/File:TGR_Nyck_de_Vries_240908.jpg",
-  "image": "TGR_Nyck_de_Vries_240908.jpg",
-  "small": "de_vries-320.webp"
  }
 }

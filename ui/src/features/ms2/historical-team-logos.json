@@ -1,0 +1,15 @@
+{
+  "contract": "paladin.ms2-historical-logos.v1",
+  "about": "Freely licensed CC0 and Public Domain historical Formula 1 constructor marks for 2014 to 2021 MS2 views.",
+  "logos": [
+    {
+      "constructor": "renault",
+      "file": "renault.svg",
+      "width": 24,
+      "height": 24,
+      "source": "https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/renault.svg",
+      "author": "Simple Icons contributors",
+      "licence": "CC0 1.0 (the mark itself is its owner's trademark)"
+    }
+  ]
+}

@@ -418,8 +418,11 @@ export async function createRacingScene(opts: SceneOptions): Promise<RacingScene
     geos.push(built.geo);
   }
   const shared = geos[0];
-  const atlasSize = cfg.worldQuality === "high" ? 2048 : 1024;
-  const paints = [0, 1, 2, 3, 4, 5].map((i) => liveryTexture(i, atlasSize));
+  // Merge opponent carbon + halo into one geometry (-6 draw calls) and keep player Halo separate for cockpit MSAA
+  const oppCarbonWithHalo = mergeGeometries([shared.carbon, shared.halo], false)!;
+  const oppAtlasSize = cfg.worldQuality === "high" ? 1024 : 512;
+  const playerAtlasSize = cfg.worldQuality === "high" ? 2048 : 1024;
+  const paints = [0, 1, 2, 3, 4, 5].map((i) => liveryTexture(i, i === PLAYER_LIVERY ? playerAtlasSize : oppAtlasSize));
   const liveryMats = [0, 1, 2, 3, 4].map((i) => bodyMaterial(paints[i], true));
   const blobTexture = new THREE.CanvasTexture(tex.blobTexture());
   const blobMat = new THREE.MeshBasicMaterial({
@@ -449,8 +452,13 @@ export async function createRacingScene(opts: SceneOptions): Promise<RacingScene
   const wheelRigDisposables: WheelRig[] = [];
 
   const slots = Array.from({ length: opts.maxCars }, () => {
-    const car = assembleCar({ ...shared, body: geos[0].body }, mats, cfg.shadows);
+    const car = assembleCar({ ...shared, body: geos[0].body, carbon: oppCarbonWithHalo }, mats, cfg.shadows);
+    car.haloMesh.visible = false; // already merged into oppCarbonWithHalo (-6 draw calls)
     car.body.material = liveryMats[0];
+    // Opponent body + ground AO blob already provide the complete shadow footprint; skip secondary carbon shadow pass
+    for (const child of car.group.children) {
+      if (child !== car.body) child.castShadow = false;
+    }
     // Opponents skip inner brake ducts (-24 draw calls) and hide cold brake discs
     const rigs = buildWheelRigs(sharedFrontSets, sharedRearSets, mats, LIVERIES[0].ring, false, false);
     for (const r of rigs) {
@@ -2124,6 +2132,7 @@ export async function createRacingScene(opts: SceneOptions): Promise<RacingScene
       for (const m of [...liveryMats, ...helmetMats, numberMat]) m.dispose();
       for (const t2 of [...paints, numberTexture]) t2.dispose();
       shared.carbon.dispose();
+      oppCarbonWithHalo.dispose();
       shared.rubber.dispose();
       shared.metal.dispose();
       shared.glow.dispose();

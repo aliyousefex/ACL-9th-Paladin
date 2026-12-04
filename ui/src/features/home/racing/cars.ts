@@ -904,6 +904,9 @@ export function assembleCar(geo: CarGeometry, mats: CarMaterials, shadow: boolea
 }
 
 /** Build all 4 animated wheel rigs [FL, FR, RL, RR] with suspension upright, spinning wheel/tyre, compound ring, and glowing carbon brake rotor. */
+const mergedWheelGeoCache = new WeakMap<WheelSet, THREE.BufferGeometry>();
+let opponentWheelMat: THREE.MeshStandardMaterial | null = null;
+
 export function buildWheelRigs(
   frontSets: [WheelSet, WheelSet],
   rearSets: [WheelSet, WheelSet],
@@ -942,17 +945,37 @@ export function buildWheelRigs(
 
     // Spinning tyre, rim cover, radial aero fins & compound sidewall stripes
     const spin = new THREE.Group();
-    const rubberMesh = new THREE.Mesh(set.rubber, mats.rubber);
-    rubberMesh.castShadow = false; // chassis + ground AO blob provide the tyre shadow footprint cleanly without 28 extra shadow draws
-    const metalMesh = new THREE.Mesh(set.metal, mats.metal);
-    metalMesh.castShadow = false;
     const markerMat = new THREE.MeshStandardMaterial({
       color: ringHex,
       roughness: 0.55,
       metalness: 0.05,
     });
     const markerMesh = new THREE.Mesh(set.marker, markerMat);
-    spin.add(rubberMesh, metalMesh, markerMesh);
+
+    if (includeDuct) {
+      // Full close-up player wheels keep separate rubber & metallic rim materials
+      const rubberMesh = new THREE.Mesh(set.rubber, mats.rubber);
+      rubberMesh.castShadow = false;
+      const metalMesh = new THREE.Mesh(set.metal, mats.metal);
+      metalMesh.castShadow = false;
+      spin.add(rubberMesh, metalMesh, markerMesh);
+    } else {
+      // Distant opponent wheels merge rubber + metal via vertex colors (-24 draw calls across 6 opponents!)
+      let merged = mergedWheelGeoCache.get(set);
+      if (!merged) {
+        merged = mergeGeometries([set.rubber, set.metal], false)!;
+        mergedWheelGeoCache.set(set, merged);
+      }
+      opponentWheelMat ??= new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.72,
+        metalness: 0.25,
+        envMapIntensity: 0.55,
+      });
+      const wheelMesh = new THREE.Mesh(merged, opponentWheelMat);
+      wheelMesh.castShadow = false;
+      spin.add(wheelMesh, markerMesh);
+    }
     upright.add(spin);
 
     return { upright, spin, baseY: y, discMesh, brakeMat, markerMat };

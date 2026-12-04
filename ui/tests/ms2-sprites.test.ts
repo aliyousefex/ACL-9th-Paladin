@@ -60,12 +60,20 @@ test("asset helpers reuse bundled portraits, team logos, and deterministic fallb
   assert.ok(ham);
   assert.equal(ham.ref, "hamilton");
   assert.ok(ham.url.includes("portraits/hamilton"));
-  assert.equal(driverPortraitAsset(8), null); // Kimi Raikkonen not bundled
+  const kimi = driverPortraitAsset(8);
+  assert.ok(kimi);
+  assert.equal(kimi.ref, "raikkonen");
+  assert.ok(kimi.url.includes("portraits/raikkonen"));
+  assert.equal(driverPortraitAsset(845), null); // Sergey Sirotkin has no CC/PD Wikimedia photo
 
   const fer = constructorLogoAsset(6, "Ferrari");
   assert.ok(fer);
   assert.equal(fer.ref, "ferrari");
   assert.ok(fer.url.includes("teams/ferrari.svg"));
+  const ren = constructorLogoAsset(4, "Renault");
+  assert.ok(ren);
+  assert.equal(ren.ref, "renault");
+  assert.ok(ren.url.includes("teams/renault.svg"));
   assert.equal(constructorLogoAsset(213, "AlphaTauri"), null);
 
   assert.equal(driverInitials("Kimi", "Räikkönen"), "KR");

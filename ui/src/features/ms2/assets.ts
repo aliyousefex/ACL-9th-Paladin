@@ -1,6 +1,7 @@
 import driversJson from "../../data/drivers.json" with { type: "json" };
 import portraitsJson from "../../data/portraits.json" with { type: "json" };
 import teamLogosJson from "../../data/team-logos.json" with { type: "json" };
+import historicalTeamLogosJson from "./historical-team-logos.json" with { type: "json" };
 import type { Credit } from "../../lib/data.ts";
 import { logoFor, TEAM_CODES, teamCode, type TeamLogo, type TeamLogoFile } from "../../lib/teamMark.ts";
 
@@ -11,10 +12,63 @@ interface DriversCatalog {
 
 const CATALOG = driversJson as unknown as DriversCatalog;
 const PORTRAITS = portraitsJson as unknown as Record<string, Credit>;
-const LOGOS = teamLogosJson as unknown as TeamLogoFile;
+const BASE_LOGOS = teamLogosJson as unknown as TeamLogoFile;
+const HIST_LOGOS = historicalTeamLogosJson as unknown as TeamLogoFile;
+const LOGOS: TeamLogoFile = {
+  ...BASE_LOGOS,
+  logos: [...BASE_LOGOS.logos, ...HIST_LOGOS.logos],
+};
 
 export const TEAM_LOGO_CREDITS: TeamLogoFile = LOGOS;
 export const PORTRAIT_CREDITS: Readonly<Record<string, Credit>> = PORTRAITS;
+
+/** Historical and MS2 driver IDs mapped to their freely licensed portrait keys in portraits.json. */
+const MS2_DRIVER_ID_TO_REF: Readonly<Record<number, string>> = {
+  3: "rosberg",
+  8: "raikkonen",
+  9: "kubica",
+  13: "massa",
+  14: "coulthard",
+  16: "sutil",
+  18: "button",
+  22: "barrichello",
+  30: "michael_schumacher",
+  56: "irvine",
+  57: "hakkinen",
+  102: "senna",
+  117: "prost",
+  154: "grosjean",
+  155: "kobayashi",
+  177: "keke_rosberg",
+  200: "mass",
+  222: "scheckter",
+  328: "stewart",
+  385: "bandini",
+  403: "phil_hill",
+  475: "moss",
+  813: "maldonado",
+  814: "resta",
+  818: "vergne",
+  820: "chilton",
+  821: "gutierrez",
+  824: "bianchi",
+  826: "kvyat",
+  827: "lotterer",
+  828: "ericsson",
+  829: "stevens",
+  831: "nasr",
+  833: "merhi",
+  834: "rossi",
+  835: "jolyon_palmer",
+  836: "wehrlein",
+  837: "haryanto",
+  838: "vandoorne",
+  841: "giovinazzi",
+  843: "brendon_hartley",
+  850: "pietro_fittipaldi",
+  851: "aitken",
+  853: "mazepin",
+};
 
 /** Face crop focus fractions (reused directly from components/Portrait.tsx). */
 export const PORTRAIT_FOCUS: Readonly<Record<string, readonly [number, number]>> = {
@@ -86,7 +140,10 @@ const COUNTRY_CODES: Readonly<Record<string, string>> = {
   Morocco: "MAR",
 };
 
-const driverRefById = new Map<number, string>(CATALOG.drivers.map((d) => [d.id, d.ref]));
+const driverRefById = new Map<number, string>([
+  ...Object.entries(MS2_DRIVER_ID_TO_REF).map(([id, ref]): [number, string] => [Number(id), ref]),
+  ...CATALOG.drivers.map((d): [number, string] => [d.id, d.ref]),
+]);
 const constructorById = new Map(CATALOG.constructors.map((c) => [c.id, c]));
 const constructorRefById = new Map<number, string>(CATALOG.constructors.map((c) => [c.id, c.ref]));
 
