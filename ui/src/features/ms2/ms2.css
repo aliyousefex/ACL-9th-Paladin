@@ -110,7 +110,29 @@
 .ms2-btn-control[aria-pressed="true"] {
   border-color: var(--color-ink);
   background: var(--color-panel2);
-  box-shadow: inset 0 -2px 0 var(--color-signal);
+}
+
+/* Layer toggle switch with drawn 16 px check box (Section 9.4, no [x] text, no red underline) */
+.ms2-layer-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--color-control);
+  background: var(--color-paper);
+  color: var(--color-steel);
+  cursor: pointer;
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+
+.ms2-layer-toggle:hover {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+
+.ms2-layer-toggle[aria-pressed="true"] {
+  border-color: var(--color-control);
+  background: var(--color-panel);
+  color: var(--color-ink);
 }
 
 /* Unified crisp focus ring for every control inside #/ms2 */

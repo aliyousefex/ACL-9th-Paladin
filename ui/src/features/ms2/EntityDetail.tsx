@@ -1,3 +1,13 @@
+import {
+  blendOverDark,
+  circuitCountryCode,
+  constructorAccentColor,
+  constructorLogoAsset,
+  constructorShortCode,
+  driverInitials,
+  driverPortraitAsset,
+  ringStyleForTeam,
+} from "./assets.ts";
 import type { NodeSpec, Scene } from "./scenes.ts";
 
 interface EntityDetailProps {
@@ -9,20 +19,107 @@ interface EntityDetailProps {
 
 const fmtPts = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
+function isForcedFail(id: string): boolean {
+  if (typeof window === "undefined") return false;
+  const list = (window as unknown as { __MS2_FORCE_FAIL_IDS__?: string[] }).__MS2_FORCE_FAIL_IDS__;
+  return Array.isArray(list) && list.includes(id);
+}
+
+/** 96 px flat portrait, team logo, or monogram/code fallback for the detail panel (Section 9.3). */
+function DetailMedia({ node }: { node: NodeSpec }) {
+  const fail = isForcedFail(node.id);
+  const teamHex = constructorAccentColor(node.teamId ?? node.rawId, node.teamName ?? node.label, node.year);
+  const { ringColor } = ringStyleForTeam(teamHex);
+
+  if (node.nodeKind === "driver") {
+    const asset = driverPortraitAsset(node.rawId);
+    if (asset && !fail) {
+      return (
+        <div
+          className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full bg-paper"
+          style={{ border: `2px solid ${ringColor}` }}
+        >
+          <img
+            src={asset.url}
+            alt={node.label}
+            width={96}
+            height={96}
+            className="h-full w-full object-cover"
+            style={{ objectPosition: `${Math.round(asset.focus[0] * 100)}% ${Math.round(asset.focus[1] * 100)}%` }}
+          />
+        </div>
+      );
+    }
+    const initials = driverInitials(node.firstName ?? "", node.lastName ?? node.label);
+    return (
+      <div
+        aria-hidden="true"
+        className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full font-display text-[2.2rem] font-bold text-ink"
+        style={{ background: blendOverDark(teamHex, 0.25), border: `2px solid ${ringColor}` }}
+      >
+        {initials}
+      </div>
+    );
+  }
+
+  if (node.nodeKind === "constructor" || node.nodeKind === "ghost") {
+    const asset = constructorLogoAsset(node.rawId, node.label);
+    const borderStyle = node.isGhost ? "1px dashed var(--color-steel)" : "1px solid var(--color-control)";
+    return (
+      <div
+        className="relative flex h-24 w-24 shrink-0 items-center justify-center p-3"
+        style={{
+          background: node.isGhost ? "transparent" : "var(--color-panel)",
+          border: borderStyle,
+          borderTop: node.isGhost ? borderStyle : `3px solid ${ringColor}`,
+        }}
+      >
+        {asset && !fail ? (
+          <img
+            src={asset.url}
+            alt={node.label}
+            className="max-h-full max-w-full object-contain"
+            style={{ filter: "brightness(0) invert(1)", opacity: node.isGhost ? 0.55 : 0.96 }}
+          />
+        ) : (
+          <span
+            className="font-display text-[1.9rem] font-bold text-ink"
+            style={{ opacity: node.isGhost ? 0.6 : 1 }}
+          >
+            {constructorShortCode(node.rawId, node.label)}
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="flex h-24 w-24 shrink-0 items-center justify-center border bg-panel font-display text-[1.9rem] font-bold text-ink"
+      style={{ borderColor: "var(--ms2-circuit)" }}
+    >
+      {circuitCountryCode(node.country ?? node.nationality)}
+    </div>
+  );
+}
+
 /**
- * Attached entity detail panel (fixes G8, G9, G10).
- * Always visible beside the graph on wide screens and directly below it on narrow screens.
- * When nothing is selected, displays a short, scene-relevant spotlight list rather than an arbitrary degree list.
+ * Attached entity detail panel (Section 9.3, fixes GR7).
+ * Placed beside the canvas at >= 1100 px and directly under it below 1100 px.
+ * Text wraps cleanly (never clipped) and stays clear of BackToTop.
  */
 export function EntityDetail({ scene, selectedNode, onSelectId, onFocusNode }: EntityDetailProps) {
   if (!selectedNode) {
     const items = scene.spotlightItems ?? [];
     const heading = scene.spotlightTitle ?? "In this view";
     return (
-      <div className="flex h-full flex-col border-t border-b border-line bg-paper p-4">
+      <aside
+        aria-label="Selected entity"
+        className="flex h-full flex-col border-t border-b border-line bg-paper p-4"
+      >
         <h3 className="font-display text-[1.2rem] font-bold text-ink">Selected entity</h3>
         <p className="mt-1 text-[0.88rem] leading-snug text-steel">
-          Select a node on the graph, or pick an entry below, to inspect its properties and connections.
+          Select any portrait or team logo on the graph, or choose an entry below, to inspect its properties and connections.
         </p>
         {items.length > 0 && (
           <div className="mt-4 border-t border-line pt-3">
@@ -33,17 +130,17 @@ export function EntityDetail({ scene, selectedNode, onSelectId, onFocusNode }: E
                   <button
                     type="button"
                     onClick={() => onSelectId(item.id)}
-                    className="flex min-h-10 w-full items-baseline justify-between gap-2 py-2 text-left text-[0.86rem] transition-colors hover:text-ink"
+                    className="flex min-h-10 w-full flex-col gap-0.5 py-2 text-left text-[0.86rem] transition-colors hover:text-ink"
                   >
-                    <span className="truncate font-semibold text-ink">{item.label}</span>
-                    <span className="figure shrink-0 text-[0.8rem] text-steel">{item.note}</span>
+                    <span className="font-semibold text-ink">{item.label}</span>
+                    <span className="text-[0.8rem] leading-snug text-steel">{item.note}</span>
                   </button>
                 </li>
               ))}
             </ul>
           </div>
         )}
-      </div>
+      </aside>
     );
   }
 
@@ -63,26 +160,37 @@ export function EntityDetail({ scene, selectedNode, onSelectId, onFocusNode }: E
         : "circuitId";
 
   return (
-    <div className="flex h-full flex-col border-t border-b border-line bg-paper p-4">
+    <aside
+      aria-label="Selected entity"
+      className="flex h-full flex-col border-t border-b border-line bg-paper p-4"
+    >
       <div className="border-b border-line pb-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="font-display text-[1.35rem] font-bold leading-tight text-ink">{selectedNode.label}</h3>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <DetailMedia node={selectedNode} />
+            <div className="min-w-0">
+              <h3 className="font-display text-[1.35rem] font-bold leading-tight text-ink">
+                {selectedNode.label}
+              </h3>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.84rem] text-steel">
+                <span>{selectedNode.isGhost ? `Previous team (${selectedNode.year})` : selectedNode.kind}</span>
+                <span className="ms2-mono text-[0.8rem] text-mute">
+                  {neoKey}={selectedNode.rawId}
+                </span>
+              </p>
+              <p className="mt-0.5 text-[0.82rem] text-steel">
+                {[selectedNode.nationality, selectedNode.years].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+          </div>
           <button
             type="button"
             onClick={() => onSelectId(null)}
-            className="min-h-10 px-2 text-[0.82rem] font-semibold text-steel underline-offset-2 hover:text-ink hover:underline"
+            className="min-h-10 shrink-0 px-2 text-[0.82rem] font-semibold text-steel underline-offset-2 hover:text-ink hover:underline"
           >
             Clear
           </button>
         </div>
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[0.86rem] text-steel">
-          <span>{selectedNode.kind}</span>
-          <span className="ms2-mono text-[0.8rem] text-mute">
-            {neoKey}={selectedNode.rawId}
-          </span>
-          {selectedNode.nationality && <span>{selectedNode.nationality}</span>}
-          {selectedNode.years && <span>{selectedNode.years}</span>}
-        </p>
 
         {selectedNode.metrics.starts !== undefined && (
           <dl className="mt-3 grid grid-cols-4 border-t border-b border-line py-2 text-center">
@@ -143,14 +251,14 @@ export function EntityDetail({ scene, selectedNode, onSelectId, onFocusNode }: E
               if (!other) return null;
               const edgeLabel =
                 e.kind === "changedFrom"
-                  ? "PREVIOUS TEAM"
+                  ? "Previous team"
                   : e.kind === "racedFor"
-                    ? "RACED FOR"
+                    ? "Raced for"
                     : e.kind === "teammate"
-                      ? "TEAMMATE"
+                      ? "Teammate"
                       : e.kind === "podiumAt"
-                        ? "PODIUM AT"
-                        : "SHARED PATH";
+                        ? "Circuit podium"
+                        : "Head to head";
               return (
                 <li key={e.id} className="py-2">
                   <button
@@ -158,9 +266,9 @@ export function EntityDetail({ scene, selectedNode, onSelectId, onFocusNode }: E
                     onClick={() => onSelectId(other.id)}
                     className="min-h-10 w-full text-left transition-colors hover:text-ink"
                   >
-                    <span className="flex items-baseline justify-between gap-2">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                       <span className="font-semibold text-ink">{other.label}</span>
-                      <span className="ms2-mono shrink-0 text-[0.75rem] text-mute">{edgeLabel}</span>
+                      <span className="text-[0.78rem] font-semibold text-mute">{edgeLabel}</span>
                     </span>
                     <span className="mt-0.5 block text-[0.82rem] leading-snug text-steel">{e.detail}</span>
                   </button>
@@ -170,6 +278,6 @@ export function EntityDetail({ scene, selectedNode, onSelectId, onFocusNode }: E
           </ul>
         )}
       </div>
-    </div>
+    </aside>
   );
 }

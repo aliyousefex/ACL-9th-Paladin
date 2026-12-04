@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorNote, LightsLoader } from "../../components/Bits";
 import { loadGraph, loadMilestone2, useResource } from "../../lib/data";
 import type { GraphFile } from "../../lib/graph";
@@ -9,6 +9,7 @@ import { Ms2GraphCanvas } from "./Ms2GraphCanvas";
 import { QuerySection } from "./QuerySection";
 import { SchemaDiagram } from "./SchemaDiagram";
 import { SeasonScrubber } from "./SeasonScrubber";
+import { PORTRAIT_CREDITS, TEAM_LOGO_CREDITS } from "./assets";
 import {
   availableSeasons,
   buildCheck,
@@ -19,6 +20,40 @@ import {
 } from "./data";
 import { buildEgoScene, buildSeasonScene, filterScene, type EdgeKind, type Scene } from "./scenes";
 import "./ms2.css";
+
+/** Drawn 16 px check box for layer toggles (Section 9.4: visible state without color, no icon pack). */
+function CheckBoxMark({ checked }: { checked: boolean }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      focusable="false"
+      className="shrink-0"
+    >
+      <rect
+        x="0.75"
+        y="0.75"
+        width="14.5"
+        height="14.5"
+        fill={checked ? "var(--color-ink)" : "transparent"}
+        stroke={checked ? "var(--color-ink)" : "var(--color-control)"}
+        strokeWidth="1.5"
+      />
+      {checked && (
+        <path
+          d="M3.6 8.3 L6.6 11.2 L12.4 4.8"
+          fill="none"
+          stroke="var(--color-paper)"
+          strokeWidth="1.9"
+          strokeLinecap="square"
+          strokeLinejoin="miter"
+        />
+      )}
+    </svg>
+  );
+}
 
 const fmt = (n: number): string => n.toLocaleString("en-GB");
 
@@ -101,6 +136,7 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
   // Open on the 2020 to 2021 transition showing all six Q5 constructor changers
   const [target, setTarget] = useState<ExplorerTarget>({ mode: "season", year: 2021, prevYear: 2020 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [prevLaneOrder, setPrevLaneOrder] = useState<number[] | undefined>(undefined);
   const [searchText, setSearchText] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("ms2-opening");
@@ -117,6 +153,13 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
     podiumAt: true,
     path: true,
   });
+
+  const handleLaneOrderChange = useCallback((order: number[]) => {
+    setPrevLaneOrder((prev) => {
+      if (prev && prev.length === order.length && prev.every((v, i) => v === order[i])) return prev;
+      return order;
+    });
+  }, []);
 
   // Track active section in the sticky index
   useEffect(() => {
@@ -255,31 +298,31 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
               {filteredScene.title}. {filteredScene.subtitle}
             </div>
 
-            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-12">
-              {/* Left column: title, concrete opening, 3-row build check, and attached entity detail (P1, P2, G8) */}
-              <div className="flex min-w-0 flex-col gap-5 lg:col-span-4">
-                <div>
-                  <h1 className="ms2-h1">Formula 1 knowledge graph</h1>
-                  <p className="mt-3 max-w-[60ch] text-[1rem] leading-relaxed text-steel">
-                    {sainzMove
-                      ? `${sainzMove.driverName}'s primary constructor was ${sainzMove.fromConstructor} in ${sainzMove.fromYear} and ${sainzMove.toConstructor} in ${sainzMove.toYear}. `
-                      : "Drivers switch constructors across seasons. "}
-                    A flat driver table cannot keep both teams without overwriting history, so this graph holds each driver fixed and links every race result to its team, race, and status.
-                  </p>
-                  <p className="mt-2 max-w-[60ch] text-[0.94rem] leading-relaxed text-steel">
-                    Scrub seasons from {graphFile.source.yearFirst} to {graphFile.source.yearLast}, search all {fmt(graphFile.drivers.length)} drivers, {fmt(graphFile.constructors.length)} constructors, and {fmt(graphFile.circuits.length)} circuits, or inspect the five brief queries below.
-                  </p>
-                </div>
+            {/* Compact opening header + inline build check + search so canvas starts in the first viewport at 846 and 1440 px (GR2, Section 9.6) */}
+            <div className="mb-4 grid grid-cols-[minmax(0,1fr)] items-end gap-4 border-b border-line pb-4 lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-7">
+                <h1 className="ms2-h1">Formula 1 knowledge graph</h1>
+                <p className="mt-2 max-w-[66ch] text-[0.94rem] leading-snug text-steel">
+                  {sainzMove
+                    ? `${sainzMove.driverName}'s primary constructor was ${sainzMove.fromConstructor} in ${sainzMove.fromYear} and ${sainzMove.toConstructor} in ${sainzMove.toYear}. `
+                    : "Drivers switch constructors across seasons. "}
+                  Each driver stays fixed while every race result links to its team, race, and status across {graphFile.source.yearFirst} to {graphFile.source.yearLast}.
+                </p>
+              </div>
 
-                {/* Ruled three-row build check replacing generic stat tiles (Section 5.2, P2) */}
-                <dl className="border-t border-b border-line divide-y divide-line text-[0.88rem]" aria-label="Build check against course brief">
+              <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-5">
+                {/* Compact ruled build check against course brief */}
+                <dl
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line pb-2 text-[0.82rem]"
+                  aria-label="Build check against course brief"
+                >
                   {checkRows.map((row) => (
-                    <div key={row.id} className="flex items-baseline justify-between gap-3 py-2">
-                      <dt className="text-steel">{row.label}</dt>
-                      <dd className="figure flex items-baseline gap-2 text-right">
+                    <div key={row.id} className="flex items-baseline gap-1.5">
+                      <dt className="text-steel">{row.label}:</dt>
+                      <dd className="figure flex items-baseline gap-1">
                         <span className="font-semibold text-ink">{fmt(row.built)}</span>
-                        <span className="text-[0.8rem] text-mute">of {fmt(row.expected)}</span>
-                        <span className={row.matches ? "text-[0.8rem] font-semibold text-hit" : "text-[0.8rem] font-semibold text-signal-text"}>
+                        <span className="text-mute">/{fmt(row.expected)}</span>
+                        <span className={row.matches ? "font-semibold text-hit" : "font-semibold text-signal-text"}>
                           {row.matches ? "Match" : "Mismatch"}
                         </span>
                       </dd>
@@ -287,22 +330,9 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
                   ))}
                 </dl>
 
-                {/* Attached entity detail on wide screens (lg+): visible without scrolling when clicking a node (G8) */}
-                <div className="hidden lg:block">
-                  <EntityDetail
-                    scene={filteredScene}
-                    selectedNode={selectedNode}
-                    onSelectId={setSelectedId}
-                    onFocusNode={(n) => focusEntity(n.kind, n.rawId, n.label)}
-                  />
-                </div>
-              </div>
-
-              {/* Right column: graph in the first viewport + search + scrubber + layer toggles (P1, G1, G4, G6) */}
-              <div className="min-w-0 lg:col-span-8">
-                {/* Search and active layer toggles */}
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="relative min-w-[15rem] flex-1">
+                {/* Entity search across 861 drivers, 212 constructors, 77 circuits */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative min-w-[14rem] flex-1">
                     <label htmlFor="ms2-entity-search" className="sr-only">
                       Search drivers, constructors, or circuits
                     </label>
@@ -317,7 +347,7 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
                         setSearchOpen(true);
                       }}
                       placeholder={`Search ${fmt(graphFile.drivers.length)} drivers, ${fmt(graphFile.constructors.length)} teams, ${fmt(graphFile.circuits.length)} circuits`}
-                      className="min-h-11 w-full border border-control bg-panel px-3.5 text-[0.94rem] text-ink placeholder:text-mute focus:border-ink"
+                      className="min-h-10 w-full border border-control bg-panel px-3 text-[0.9rem] text-ink placeholder:text-mute focus:border-ink"
                     />
                     {searchOpen && searchText.trim().length > 0 && (
                       <div
@@ -358,24 +388,30 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
                     <button
                       type="button"
                       onClick={() => selectSeason(2021)}
-                      className="ms2-btn-control min-h-11 px-3.5 text-[0.84rem] font-semibold"
+                      className="ms2-btn-control min-h-10 px-3 text-[0.82rem] font-semibold"
                     >
                       Back to 2020 to 2021
                     </button>
                   )}
                 </div>
+              </div>
+            </div>
 
-                {/* Live fitted graph canvas: >= 60svh on mobile (<800px), 520px on wide screens */}
+            {/* Graph canvas (>= 70svh on wide screens) beside Selected entity panel at >= 1100 px, stacked below 1100 px (Section 9.3, 9.6) */}
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_316px]">
+              <div className="min-w-0">
                 <Ms2GraphCanvas
                   scene={filteredScene}
                   selectedId={selectedId}
                   onSelect={(node) => setSelectedId(node?.id ?? null)}
                   onFocusNode={(node) => focusEntity(node.kind, node.rawId, node.label)}
-                  minHeight={490}
-                  className="max-md:min-h-[60svh]"
+                  prevLaneOrder={target.mode === "season" ? prevLaneOrder : undefined}
+                  onLaneOrderChange={handleLaneOrderChange}
+                  minHeight={610}
+                  className="max-md:min-h-[60svh] min-[1100px]:min-h-[70svh]"
                 />
 
-                {/* Season timeline scrubber directly attached beneath canvas (Section 5.4) */}
+                {/* Stop-aligned season timeline scrubber directly beneath canvas */}
                 <SeasonScrubber
                   seasons={allSeasons}
                   year={activeScrubYear}
@@ -383,7 +419,7 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
                   onChangeYear={selectSeason}
                 />
 
-                {/* Layer toggles: only show layers present in active scene, clear non-color state (G5, G6) */}
+                {/* Layer toggle switches with drawn 16 px check marks (Section 9.4, fixes GR7) */}
                 <div className="flex flex-wrap items-center gap-2 pt-3">
                   <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show or hide node types">
                     {visibleEntityFilters.map((k) => {
@@ -394,12 +430,10 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
                           type="button"
                           aria-pressed={on}
                           onClick={() => setEnabledKinds((prev) => ({ ...prev, [k.id]: !prev[k.id] }))}
-                          className="ms2-btn-control min-h-10 px-3 text-[0.82rem] font-semibold"
+                          className="ms2-layer-toggle min-h-10 px-3 text-[0.82rem] font-semibold"
                         >
-                          <span className="ms2-mono mr-1.5 text-[0.78rem]" aria-hidden="true">
-                            {on ? "[x]" : "[ ]"}
-                          </span>
-                          {k.label}
+                          <CheckBoxMark checked={on} />
+                          <span>{k.label}</span>
                         </button>
                       );
                     })}
@@ -413,27 +447,25 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
                           type="button"
                           aria-pressed={on}
                           onClick={() => setEnabledEdges((prev) => ({ ...prev, [r.id]: !prev[r.id] }))}
-                          className="ms2-btn-control min-h-10 px-3 text-[0.82rem] font-semibold"
+                          className="ms2-layer-toggle min-h-10 px-3 text-[0.82rem] font-semibold"
                         >
-                          <span className="ms2-mono mr-1.5 text-[0.78rem]" aria-hidden="true">
-                            {on ? "[x]" : "[ ]"}
-                          </span>
-                          {r.label}
+                          <CheckBoxMark checked={on} />
+                          <span>{r.label}</span>
                         </button>
                       );
                     })}
                   </div>
                 </div>
+              </div>
 
-                {/* Mobile/tablet (<lg) attached entity detail right below the graph (G8) */}
-                <div className="mt-4 lg:hidden">
-                  <EntityDetail
-                    scene={filteredScene}
-                    selectedNode={selectedNode}
-                    onSelectId={setSelectedId}
-                    onFocusNode={(n) => focusEntity(n.kind, n.rawId, n.label)}
-                  />
-                </div>
+              {/* Single Selected entity panel: right column beside canvas at >= 1100 px, directly under controls below 1100 px */}
+              <div className="min-w-0 min-[1100px]:sticky min-[1100px]:top-24">
+                <EntityDetail
+                  scene={filteredScene}
+                  selectedNode={selectedNode}
+                  onSelectId={setSelectedId}
+                  onFocusNode={(n) => focusEntity(n.kind, n.rawId, n.label)}
+                />
               </div>
             </div>
           </section>
@@ -529,6 +561,13 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
                 <dd className="text-steel">
                   SHA-256 <code className="ms2-mono text-ink">{graphFile.source.sha256.slice(0, 12)}</code> · {fmt(graphFile.stints.length)} stints,{" "}
                   {fmt(graphFile.teammates.length)} teammate pairings, {fmt(graphFile.podiums.length)} circuit podium rows
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
+                <dt className="ms2-mono text-ink">Node imagery</dt>
+                <dd className="text-steel">
+                  {Object.keys(PORTRAIT_CREDITS).length} Wikimedia Commons portraits (CC BY-SA 2.0/4.0, CC0, OGL 3) and{" "}
+                  {TEAM_LOGO_CREDITS.logos.length} team marks (Simple Icons CC0 1.0 and Wikimedia Commons public domain; trademarks belong to their respective teams). Unbundled drivers and teams use initials and three-letter codes.
                 </dd>
               </div>
             </dl>
