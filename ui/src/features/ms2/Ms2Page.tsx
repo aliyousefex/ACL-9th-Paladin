@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ErrorNote, LightsLoader } from "../../components/Bits";
 import { loadGraph, loadMilestone2, useResource } from "../../lib/data";
-import { indexGraph } from "../../lib/graph";
+import type { GraphFile } from "../../lib/graph";
 import {
   DIAGRAM,
   POSITIONS,
@@ -20,20 +20,10 @@ import {
   type StandingRow,
 } from "../../lib/knowledgeGraph";
 import { href } from "../../lib/router";
+import { EntityDetail } from "./EntityDetail";
 import { Ms2GraphCanvas } from "./Ms2GraphCanvas";
-import {
-  GRAPH_PRESETS,
-  buildEgoSubgraph,
-  buildPresetSubgraph,
-  filterSubgraph,
-  searchEntities,
-  type EntityKind,
-  type GraphPresetId,
-  type KgEdge,
-  type KgNode,
-  type KgSubgraph,
-  type RelationKind,
-} from "./ms2Graph";
+import { createMs2Data, searchMs2Entities, type EntityKind } from "./data";
+import { buildEgoScene, buildQueryScene, buildSeasonScene, filterScene, type EdgeKind, type Scene } from "./scenes";
 
 const fmt = (n: number): string => n.toLocaleString("en-GB");
 const fmtPts = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(1));
@@ -44,10 +34,12 @@ const ENTITY_KINDS: readonly { id: EntityKind; label: string }[] = [
   { id: "Circuit", label: "Circuits" },
 ];
 
-const RELATION_KINDS: readonly { id: RelationKind; label: string }[] = [
-  { id: "RACED_FOR", label: "Raced for" },
-  { id: "TEAMMATE", label: "Teammates" },
-  { id: "PODIUM_AT", label: "Podium at" },
+const EDGE_KINDS: readonly { id: EdgeKind; label: string }[] = [
+  { id: "racedFor", label: "Raced for" },
+  { id: "changedFrom", label: "2020 team" },
+  { id: "teammate", label: "Teammates" },
+  { id: "podiumAt", label: "Podium at" },
+  { id: "path", label: "Shared path" },
 ];
 
 const EXCLUDED_TABLES: readonly { file: string; reason: string }[] = [
@@ -59,7 +51,8 @@ const EXCLUDED_TABLES: readonly { file: string; reason: string }[] = [
 ];
 
 type ExplorerTarget =
-  | { mode: "preset"; preset: GraphPresetId }
+  | { mode: "season"; year: number; prevYear?: number }
+  | { mode: "query"; num: 1 | 2 | 3 | 4 | 5 }
   | { mode: "ego"; kind: EntityKind; rawId: number; label: string };
 
 export function Ms2Page() {
@@ -84,9 +77,9 @@ export function Ms2Page() {
   return <Ms2Workspace ms2={ms2Res.data} graphFile={graphRes.data} />;
 }
 
-function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Parameters<typeof indexGraph>[0] }) {
-  const graphIndex = useMemo(() => indexGraph(graphFile), [graphFile]);
-  const [target, setTarget] = useState<ExplorerTarget>({ mode: "preset", preset: "season2021" });
+function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: GraphFile }) {
+  const data = useMemo(() => createMs2Data(ms2, graphFile), [ms2, graphFile]);
+  const [target, setTarget] = useState<ExplorerTarget>({ mode: "season", year: 2021, prevYear: 2020 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -95,43 +88,39 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Para
     Constructor: true,
     Circuit: true,
   });
-  const [enabledRels, setEnabledRels] = useState<Record<RelationKind, boolean>>({
-    RACED_FOR: true,
-    TEAMMATE: true,
-    PODIUM_AT: true,
+  const [enabledEdges, setEnabledEdges] = useState<Record<EdgeKind, boolean>>({
+    racedFor: true,
+    changedFrom: true,
+    teammate: true,
+    podiumAt: true,
+    path: true,
   });
   const [activeSchemaLabel, setActiveSchemaLabel] = useState<string>("Result");
-  const [activeQueryNum, setActiveQueryNum] = useState<number>(1);
+  const [activeQueryNum, setActiveQueryNum] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [copiedQuery, setCopiedQuery] = useState<number | null>(null);
 
-  const subgraph: KgSubgraph = useMemo(() => {
-    if (target.mode === "preset") {
-      return buildPresetSubgraph(graphIndex, ms2, target.preset);
-    }
-    return buildEgoSubgraph(graphIndex, target.kind, target.rawId);
-  }, [graphIndex, ms2, target]);
+  const baseScene: Scene = useMemo(() => {
+    if (target.mode === "season") return buildSeasonScene(data, target.year, target.prevYear);
+    if (target.mode === "query") return buildQueryScene(data, target.num);
+    return buildEgoScene(data, target.kind, target.rawId);
+  }, [data, target]);
 
-  const filtered = useMemo(
-    () => filterSubgraph(subgraph, enabledKinds, enabledRels),
-    [subgraph, enabledKinds, enabledRels],
+  const filteredScene = useMemo(
+    () => filterScene(baseScene, enabledKinds, enabledEdges),
+    [baseScene, enabledKinds, enabledEdges],
   );
 
   const selectedNode = useMemo(() => {
     if (!selectedId) return null;
-    return filtered.nodes.find((n) => n.id === selectedId) ?? null;
-  }, [filtered.nodes, selectedId]);
+    return filteredScene.nodes.find((n) => n.id === selectedId) ?? null;
+  }, [filteredScene.nodes, selectedId]);
 
-  const searchHits = useMemo(() => searchEntities(graphIndex, searchText, 10), [graphIndex, searchText]);
+  const searchHits = useMemo(() => searchMs2Entities(data, searchText, 10), [data, searchText]);
 
   const entityLabels = ms2.schema.filter((s) => s.kind === "entity").length;
   const factLabels = ms2.schema.filter((s) => s.kind === "fact").length;
   const activeSchemaNode = ms2.schema.find((s) => s.label === activeSchemaLabel) ?? ms2.schema[0];
   const activeQuestion = ms2.questions.find((q) => q.number === activeQueryNum) ?? ms2.questions[0];
-
-  const selectPreset = (preset: GraphPresetId) => {
-    setTarget({ mode: "preset", preset });
-    setSelectedId(null);
-  };
 
   const focusEntity = (kind: EntityKind, rawId: number, label: string) => {
     setTarget({ mode: "ego", kind, rawId, label });
@@ -225,34 +214,47 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Para
             </p>
           </div>
           <p className="figure text-[0.88rem] text-mute">
-            Showing <span className="text-ink">{filtered.nodes.length}</span> nodes · <span className="text-ink">{filtered.edges.length}</span> edges
+            Showing <span className="text-ink">{filteredScene.nodes.length}</span> nodes · <span className="text-ink">{filteredScene.edges.length}</span> edges
           </p>
         </div>
 
-        {/* Presets & Search bar */}
+        {/* Scene buttons & Search bar */}
         <div className="mt-6 grid gap-4 lg:grid-cols-12">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 lg:col-span-8" role="group" aria-label="Curated Milestone 2 graph slices">
-            {GRAPH_PRESETS.map((p) => {
-              const active = target.mode === "preset" && target.preset === p.id;
+          <div className="flex min-w-0 flex-wrap items-center gap-2 lg:col-span-8" role="group" aria-label="Curated Milestone 2 graph scenes">
+            {(
+              [
+                { id: "s2021", label: "2020 to 2021 moves", target: { mode: "season", year: 2021, prevYear: 2020 } as ExplorerTarget },
+                { id: "q1", label: "Q1: 2021 standings", target: { mode: "query", num: 1 } as ExplorerTarget },
+                { id: "q2", label: "Q2: 2014 to 2021 teams", target: { mode: "query", num: 2 } as ExplorerTarget },
+                { id: "q3", label: "Q3: Hamilton vs Bottas", target: { mode: "query", num: 3 } as ExplorerTarget },
+                { id: "q4", label: "Q4: Monaco pre-2020", target: { mode: "query", num: 4 } as ExplorerTarget },
+              ] as const
+            ).map((btn) => {
+              const active =
+                (btn.target.mode === "season" && target.mode === "season" && target.year === btn.target.year) ||
+                (btn.target.mode === "query" && target.mode === "query" && target.num === btn.target.num);
               return (
                 <button
-                  key={p.id}
+                  key={btn.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => selectPreset(p.id)}
+                  onClick={() => {
+                    setTarget(btn.target);
+                    setSelectedId(null);
+                  }}
                   className={`min-h-11 border px-3 text-[0.86rem] font-semibold transition-colors ${
                     active
                       ? "border-signal bg-signal text-white"
                       : "border-control bg-tower text-steel hover:border-ink hover:text-ink"
                   }`}
                 >
-                  {p.label}
+                  {btn.label}
                 </button>
               );
             })}
           </div>
 
-          {/* Search across all 1,149 indexed entities */}
+          {/* Search across all 1,150 indexed entities */}
           <div className="relative lg:col-span-4">
             <label htmlFor="ms2-entity-search" className="sr-only">
               Search drivers, constructors, or circuits
@@ -304,24 +306,23 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Para
           </div>
         </div>
 
-        {/* Filter bar & Active slice header */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-line bg-tower px-4 py-3">
-          <div className="min-w-0">
-            <p className="font-display text-[1.1rem] font-bold text-ink">{subgraph.title}</p>
-            <p className="text-[0.86rem] text-mute">{subgraph.description}</p>
-          </div>
+        {/* Filter bar: shows ONLY layers present in the active scene with clear non-color on/off state (G5, G6) */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-b border-line py-3">
           <div className="flex flex-wrap items-center gap-2">
             {target.mode === "ego" && (
               <button
                 type="button"
-                onClick={() => selectPreset("season2021")}
+                onClick={() => {
+                  setTarget({ mode: "season", year: 2021, prevYear: 2020 });
+                  setSelectedId(null);
+                }}
                 className="min-h-11 border border-control bg-panel2 px-3 text-[0.82rem] font-semibold text-ink hover:border-ink"
               >
-                Back to 2021 preset
+                Back to 2020 to 2021 view
               </button>
             )}
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter entity types">
-              {ENTITY_KINDS.map((k) => {
+              {ENTITY_KINDS.filter((k) => baseScene.nodes.some((n) => n.kind === k.id)).map((k) => {
                 const on = enabledKinds[k.id];
                 return (
                   <button
@@ -329,28 +330,30 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Para
                     type="button"
                     aria-pressed={on}
                     onClick={() => setEnabledKinds((prev) => ({ ...prev, [k.id]: !prev[k.id] }))}
-                    className={`min-h-11 border px-2.5 text-[0.82rem] font-semibold transition-colors ${
+                    className={`min-h-10 border px-3 text-[0.82rem] font-semibold transition-colors ${
                       on ? "border-ink bg-panel2 text-ink" : "border-line bg-paper text-mute hover:text-steel"
                     }`}
                   >
+                    {on ? "[x] " : "[ ] "}
                     {k.label}
                   </button>
                 );
               })}
             </div>
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter relationship types">
-              {RELATION_KINDS.map((r) => {
-                const on = enabledRels[r.id];
+              {EDGE_KINDS.filter((r) => baseScene.edges.some((e) => e.kind === r.id)).map((r) => {
+                const on = enabledEdges[r.id];
                 return (
                   <button
                     key={r.id}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => setEnabledRels((prev) => ({ ...prev, [r.id]: !prev[r.id] }))}
-                    className={`min-h-11 border px-2.5 text-[0.82rem] font-semibold transition-colors ${
-                      on ? "border-control bg-panel text-steel" : "border-line bg-paper text-mute hover:text-steel"
+                    onClick={() => setEnabledEdges((prev) => ({ ...prev, [r.id]: !prev[r.id] }))}
+                    className={`min-h-10 border px-3 text-[0.82rem] font-semibold transition-colors ${
+                      on ? "border-ink bg-panel2 text-ink" : "border-line bg-paper text-mute hover:text-steel"
                     }`}
                   >
+                    {on ? "[x] " : "[ ] "}
                     {r.label}
                   </button>
                 );
@@ -359,25 +362,23 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Para
           </div>
         </div>
 
-        {/* Graph canvas + Node inspector workbench */}
+        {/* Graph canvas + Attached entity detail panel */}
         <div className="mt-4 grid gap-4 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-8">
             <Ms2GraphCanvas
-              nodes={filtered.nodes}
-              edges={filtered.edges}
+              scene={filteredScene}
               selectedId={selectedId}
               onSelect={(node) => setSelectedId(node?.id ?? null)}
               onFocusNode={(node) => focusEntity(node.kind, node.rawId, node.label)}
             />
           </div>
 
-          <aside aria-label="Selected entity details" className="flex min-w-0 flex-col border border-line bg-tower lg:col-span-4 lg:h-[540px]">
-            <EntityInspector
-              node={selectedNode}
-              nodes={filtered.nodes}
-              edges={filtered.edges}
-              onSelect={(id) => setSelectedId(id)}
-              onFocus={(n) => focusEntity(n.kind, n.rawId, n.label)}
+          <aside aria-label="Selected entity details" className="flex min-w-0 flex-col lg:col-span-4 lg:max-h-[580px]">
+            <EntityDetail
+              scene={filteredScene}
+              selectedNode={selectedNode}
+              onSelectId={setSelectedId}
+              onFocusNode={(n) => focusEntity(n.kind, n.rawId, n.label)}
             />
           </aside>
         </div>
@@ -549,7 +550,7 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Para
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setActiveQueryNum(q.number)}
+                onClick={() => setActiveQueryNum(q.number as 1 | 2 | 3 | 4 | 5)}
                 className={`min-h-11 border px-3.5 text-left text-[0.88rem] font-semibold transition-colors ${
                   active ? "border-signal bg-signal text-white" : "border-control bg-tower text-steel hover:border-ink hover:text-ink"
                 }`}
@@ -664,137 +665,6 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Para
           </p>
         </footer>
       </section>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ Entity Inspector */
-
-function EntityInspector({
-  node,
-  nodes,
-  edges,
-  onSelect,
-  onFocus,
-}: {
-  node: KgNode | null;
-  nodes: KgNode[];
-  edges: KgEdge[];
-  onSelect: (id: string) => void;
-  onFocus: (node: KgNode) => void;
-}) {
-  if (!node) {
-    const topNodes = [...nodes].sort((a, b) => b.degree - a.degree || a.label.localeCompare(b.label)).slice(0, 12);
-    return (
-      <div className="flex h-full flex-col p-4">
-        <h3 className="font-display text-[1.25rem] font-bold text-ink">Entity inspector</h3>
-        <p className="mt-1 text-[0.86rem] text-mute">
-          Click any node on the graph or pick a high-degree entity below to inspect its properties and connections.
-        </p>
-        <div className="mt-4 flex-1 overflow-y-auto border-t border-line pt-3">
-          <p className="text-[0.82rem] font-semibold text-steel">Most connected in current view</p>
-          <ul className="mt-2 divide-y divide-line">
-            {topNodes.map((n) => (
-              <li key={n.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(n.id)}
-                  className="flex min-h-11 w-full items-center justify-between gap-2 py-2 text-left text-[0.88rem] transition-colors hover:text-ink"
-                >
-                  <span className="truncate font-semibold text-ink">{n.label}</span>
-                  <span className="figure shrink-0 text-[0.8rem] text-mute">
-                    {n.kind} · {n.degree} links
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    );
-  }
-
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const incident = edges
-    .filter((e) => e.source === node.id || e.target === node.id)
-    .sort((a, b) => b.weight - a.weight);
-
-  const neoKey = node.kind === "Driver" ? "driverId" : node.kind === "Constructor" ? "constructorId" : "circuitId";
-
-  return (
-    <div className="flex h-full flex-col p-4">
-      <div className="border-b border-line pb-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="font-display text-[1.35rem] font-bold leading-tight text-ink">{node.label}</h3>
-          <span className="shrink-0 font-mono text-[0.8rem] text-mute">
-            {neoKey}={node.rawId}
-          </span>
-        </div>
-        <p className="mt-1 text-[0.86rem] text-steel">
-          {node.kind}
-          {node.nationality ? ` · ${node.nationality}` : ""}
-          {node.years ? ` · ${node.years}` : ""}
-        </p>
-
-        {node.metrics.starts !== undefined && (
-          <dl className="mt-3 grid grid-cols-4 gap-px border border-line bg-line text-center">
-            <div className="bg-panel px-1.5 py-2">
-              <dt className="text-[0.75rem] text-mute">Starts</dt>
-              <dd className="figure font-semibold text-ink">{node.metrics.starts}</dd>
-            </div>
-            <div className="bg-panel px-1.5 py-2">
-              <dt className="text-[0.75rem] text-mute">Wins</dt>
-              <dd className="figure font-semibold text-ink">{node.metrics.wins ?? 0}</dd>
-            </div>
-            <div className="bg-panel px-1.5 py-2">
-              <dt className="text-[0.75rem] text-mute">Podiums</dt>
-              <dd className="figure font-semibold text-ink">{node.metrics.podiums ?? 0}</dd>
-            </div>
-            <div className="bg-panel px-1.5 py-2">
-              <dt className="text-[0.75rem] text-mute">Points</dt>
-              <dd className="figure font-semibold text-ink">{fmtPts(node.metrics.points ?? 0)}</dd>
-            </div>
-          </dl>
-        )}
-
-        <button
-          type="button"
-          onClick={() => onFocus(node)}
-          className="mt-3 min-h-11 w-full border border-signal bg-signal px-3 text-[0.86rem] font-semibold text-white transition-colors hover:bg-signal/90"
-        >
-          Focus 1-hop neighborhood
-        </button>
-      </div>
-
-      <div className="mt-3 flex-1 overflow-y-auto">
-        <p className="text-[0.84rem] font-semibold text-steel">Connections in view ({incident.length})</p>
-        {incident.length === 0 ? (
-          <p className="mt-2 text-[0.84rem] text-mute">No visible edges under the current relation filters.</p>
-        ) : (
-          <ul className="mt-2 divide-y divide-line">
-            {incident.map((e) => {
-              const otherId = e.source === node.id ? e.target : e.source;
-              const other = byId.get(otherId);
-              if (!other) return null;
-              return (
-                <li key={e.id} className="py-2">
-                  <button
-                    type="button"
-                    onClick={() => onSelect(other.id)}
-                    className="w-full text-left transition-colors hover:text-ink"
-                  >
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="font-semibold text-ink">{other.label}</span>
-                      <span className="shrink-0 font-mono text-[0.78rem] text-mute">{e.kind}</span>
-                    </span>
-                    <span className="mt-0.5 block text-[0.8rem] text-steel">{e.detail}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
     </div>
   );
 }
