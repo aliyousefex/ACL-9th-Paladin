@@ -677,7 +677,7 @@ export function Ms2GraphCanvas({
           )}
         </div>
       ) : (
-        <div className="relative max-h-[520px] overflow-auto px-3 py-3">
+        <div tabIndex={0} aria-label={`${scene.title} table`} className="relative max-h-[520px] overflow-auto px-3 py-3">
           <table className="w-full min-w-[460px] border-collapse text-left text-[0.86rem]">
             <caption className="sr-only">{scene.title}: nodes and connections</caption>
             <thead>

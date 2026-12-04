@@ -198,6 +198,7 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
       {/* Compact single-line scrolling section index below 1100 px (P11) */}
       <nav
         aria-label="Page sections"
+        tabIndex={0}
         className="sticky top-[68px] z-20 -mx-4 mb-6 flex items-center gap-5 overflow-x-auto border-b border-line bg-paper px-4 sm:-mx-6 sm:px-6 min-[1100px]:hidden"
       >
         {SECTIONS.map((s) => {
@@ -218,7 +219,7 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
         })}
       </nav>
 
-      <div className="grid items-start gap-8 min-[1100px]:grid-cols-[176px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 min-[1100px]:grid-cols-[176px_minmax(0,1fr)]">
         {/* Quiet sticky left rail index at 1100 px and wider (P11) */}
         <aside className="sticky top-24 hidden min-[1100px]:block" aria-label="Page sections">
           <nav className="border-l border-line">
@@ -250,11 +251,11 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
         <div className="min-w-0">
           {/* ------------------------------------------------------------ 1 & 2. Opening Viewport + Live Graph & Scrubber */}
           <section id="ms2-opening" className="scroll-mt-24 pb-10">
-            <div aria-live="polite" className="sr-only">
+            <div role="status" aria-live="polite" className="sr-only">
               {filteredScene.title}. {filteredScene.subtitle}
             </div>
 
-            <div className="grid items-start gap-6 lg:grid-cols-12">
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-12">
               {/* Left column: title, concrete opening, 3-row build check, and attached entity detail (P1, P2, G8) */}
               <div className="flex min-w-0 flex-col gap-5 lg:col-span-4">
                 <div>
@@ -464,7 +465,7 @@ function Ms2Workspace({ ms2, graphFile }: { ms2: Milestone2File; graphFile: Grap
             {/* One ruled two-column table for the 5 excluded CSV tables */}
             <div className="mt-6 max-w-[76ch]">
               <h3 className="ms2-h3">Tables omitted from the nine-CSV build (5 of 14 archive files)</h3>
-              <div className="relative mt-3 overflow-x-auto">
+              <div tabIndex={0} aria-label="Omitted CSV tables" className="relative mt-3 overflow-x-auto">
                 <table className="w-full min-w-[460px] border-collapse text-left text-[0.9rem]">
                   <caption className="sr-only">Five CSV tables excluded from the Milestone 2 graph build and the reason for each</caption>
                   <thead>

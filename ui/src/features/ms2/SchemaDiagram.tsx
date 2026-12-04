@@ -63,14 +63,14 @@ export function SchemaDiagram({ ms2 }: SchemaDiagramProps) {
         </span>
       </div>
 
-      <div className="mt-4 grid items-start gap-8 lg:grid-cols-12">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-12">
         {/* Planar SVG diagram on md+, accessible button grid on narrow phones */}
         <div className="min-w-0 border-t border-b border-line py-4 lg:col-span-8">
           <div className="hidden md:block">
             <svg
               viewBox={`0 0 ${DIAGRAM.width} ${DIAGRAM.height}`}
               className="h-auto w-full select-none"
-              role="img"
+              role="group"
               aria-label="Milestone 2 Neo4j schema diagram: six entity labels and three fact labels linked by eleven relationships"
             >
               <defs>

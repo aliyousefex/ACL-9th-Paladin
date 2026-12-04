@@ -39,7 +39,7 @@ export function QueryCharts({
         >
           <div
             role="row"
-            className="grid grid-cols-[minmax(8.5rem,1.2fr)_minmax(7rem,1.5fr)_4.2rem_3.2rem] items-center gap-2 border-b border-line2 py-2 text-[0.8rem] font-semibold text-steel"
+            className="grid grid-cols-[minmax(6.5rem,1.2fr)_minmax(3.5rem,1fr)_3.2rem_2.4rem] sm:grid-cols-[minmax(8.5rem,1.2fr)_minmax(7rem,1.5fr)_4.2rem_3.2rem] items-center gap-2 border-b border-line2 py-2 text-[0.8rem] font-semibold text-steel"
           >
             <span role="columnheader">Driver</span>
             <span role="columnheader">Points bar and win ticks (0 to {maxPts})</span>
@@ -58,7 +58,7 @@ export function QueryCharts({
                 onMouseEnter={() => onHoverId(nodeId)}
                 onMouseLeave={() => onHoverId(null)}
                 onClick={() => nodeId && onSelectId(nodeId)}
-                className={`grid min-h-10 cursor-pointer grid-cols-[minmax(8.5rem,1.2fr)_minmax(7rem,1.5fr)_4.2rem_3.2rem] items-center gap-2 border-b border-line py-1.5 text-[0.86rem] transition-colors ${
+                className={`grid min-h-10 cursor-pointer grid-cols-[minmax(6.5rem,1.2fr)_minmax(3.5rem,1fr)_3.2rem_2.4rem] sm:grid-cols-[minmax(8.5rem,1.2fr)_minmax(7rem,1.5fr)_4.2rem_3.2rem] items-center gap-2 border-b border-line py-1.5 text-[0.86rem] transition-colors ${
                   active ? "bg-panel2" : "hover:bg-panel/60"
                 }`}
               >
@@ -121,7 +121,7 @@ export function QueryCharts({
         >
           <div
             role="row"
-            className="grid grid-cols-[minmax(7.5rem,1.1fr)_minmax(7rem,1.4fr)_4.2rem_4.8rem_4.8rem] items-center gap-2 border-b border-line2 py-2 text-[0.8rem] font-semibold text-steel"
+            className="grid grid-cols-[minmax(5.2rem,1.1fr)_minmax(3rem,1.2fr)_3rem_3.5rem_3.2rem] sm:grid-cols-[minmax(7.5rem,1.1fr)_minmax(7rem,1.4fr)_4.2rem_4.8rem_4.8rem] items-center gap-2 border-b border-line2 py-2 text-[0.8rem] font-semibold text-steel"
           >
             <span role="columnheader">Constructor</span>
             <span role="columnheader">Reliability (0 to 1)</span>
@@ -141,7 +141,7 @@ export function QueryCharts({
                 onMouseEnter={() => onHoverId(nodeId)}
                 onMouseLeave={() => onHoverId(null)}
                 onClick={() => nodeId && onSelectId(nodeId)}
-                className={`grid min-h-10 cursor-pointer grid-cols-[minmax(7.5rem,1.1fr)_minmax(7rem,1.4fr)_4.2rem_4.8rem_4.8rem] items-center gap-2 border-b border-line py-1.5 text-[0.86rem] transition-colors ${
+                className={`grid min-h-10 cursor-pointer grid-cols-[minmax(5.2rem,1.1fr)_minmax(3rem,1.2fr)_3rem_3.5rem_3.2rem] sm:grid-cols-[minmax(7.5rem,1.1fr)_minmax(7rem,1.4fr)_4.2rem_4.8rem_4.8rem] items-center gap-2 border-b border-line py-1.5 text-[0.86rem] transition-colors ${
                   active ? "bg-panel2" : "hover:bg-panel/60"
                 }`}
               >
@@ -164,7 +164,7 @@ export function QueryCharts({
             );
           })}
         </div>
-        <div className="mt-1.5 grid grid-cols-[minmax(7.5rem,1.1fr)_minmax(7rem,1.4fr)_4.2rem_4.8rem_4.8rem] gap-2 text-[0.75rem] text-mute" aria-hidden="true">
+        <div className="mt-1.5 grid grid-cols-[minmax(5.2rem,1.1fr)_minmax(3rem,1.2fr)_3rem_3.5rem_3.2rem] sm:grid-cols-[minmax(7.5rem,1.1fr)_minmax(7rem,1.4fr)_4.2rem_4.8rem_4.8rem] gap-2 text-[0.75rem] text-mute" aria-hidden="true">
           <span />
           <span className="figure flex justify-between">
             <span>0.00</span>
@@ -283,7 +283,7 @@ export function QueryCharts({
         >
           <div
             role="row"
-            className="grid grid-cols-[minmax(8.5rem,1.2fr)_minmax(7rem,1.4fr)_3.6rem_4.8rem_3rem] items-center gap-2 border-b border-line2 py-2 text-[0.8rem] font-semibold text-steel"
+            className="grid grid-cols-[minmax(6rem,1.2fr)_minmax(3.2rem,1.2fr)_2.8rem_3.6rem_2.4rem] sm:grid-cols-[minmax(8.5rem,1.2fr)_minmax(7rem,1.4fr)_3.6rem_4.8rem_3rem] items-center gap-2 border-b border-line2 py-2 text-[0.8rem] font-semibold text-steel"
           >
             <span role="columnheader">Driver</span>
             <span role="columnheader">Avg_Finish (P1 to P20)</span>
@@ -304,7 +304,7 @@ export function QueryCharts({
                 onMouseEnter={() => onHoverId(nodeId)}
                 onMouseLeave={() => onHoverId(null)}
                 onClick={() => nodeId && onSelectId(nodeId)}
-                className={`grid min-h-10 cursor-pointer grid-cols-[minmax(8.5rem,1.2fr)_minmax(7rem,1.4fr)_3.6rem_4.8rem_3rem] items-center gap-2 border-b border-line py-1.5 text-[0.86rem] transition-colors ${
+                className={`grid min-h-10 cursor-pointer grid-cols-[minmax(6rem,1.2fr)_minmax(3.2rem,1.2fr)_2.8rem_3.6rem_2.4rem] sm:grid-cols-[minmax(8.5rem,1.2fr)_minmax(7rem,1.4fr)_3.6rem_4.8rem_3rem] items-center gap-2 border-b border-line py-1.5 text-[0.86rem] transition-colors ${
                   active ? "bg-panel2" : "hover:bg-panel/60"
                 }`}
               >
